@@ -1,0 +1,420 @@
+import { useEffect, useState, useCallback } from 'react';
+import { Camera, Ruler, FolderPlus, MapPin, Loader2, Check, Power, Pencil, Trash2, Wallet } from 'lucide-react';
+import { useAuth } from '@/lib/auth';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { useNavigate } from 'react-router-dom';
+import { getPendingCount } from '@/lib/sync';
+import SyncBadge from '@/components/SyncBadge';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+
+interface PainterProject {
+  id: string;
+  name: string;
+  county: string;
+  subcounty: string | null;
+  ward: string | null;
+  site_name: string | null;
+  se_name: string | null;
+  zsm_name: string | null;
+  is_active: boolean;
+  created_at: string;
+  submission_count: number;
+}
+
+const PainterDashboard = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [projects, setProjects] = useState<PainterProject[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [todayCount, setTodayCount] = useState(0);
+  const [weeklySqFt, setWeeklySqFt] = useState(0);
+  const [pending, setPending] = useState(0);
+  const [painterName, setPainterName] = useState('');
+
+  // Create project form
+  const [showForm, setShowForm] = useState(false);
+  const [name, setName] = useState('');
+  const [county, setCounty] = useState('');
+  const [subcounty, setSubcounty] = useState('');
+  const [ward, setWard] = useState('');
+  const [siteName, setSiteName] = useState('');
+  const [seName, setSeName] = useState('');
+  const [zsmName, setZsmName] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const loadProjects = useCallback(async () => {
+    if (!user) { setLoading(false); return; }
+    const { data } = await supabase
+      .from('painter_projects')
+      .select('*')
+      .eq('painter_id', user.id)
+      .order('is_active', { ascending: false })
+      .order('created_at', { ascending: false });
+
+    if (data) {
+      const projectIds = data.map((p: any) => p.id);
+      const counts: Record<string, number> = {};
+
+      if (projectIds.length > 0) {
+        const { data: subs } = await supabase
+          .from('submissions')
+          .select('painter_project_id')
+          .in('painter_project_id', projectIds);
+
+        (subs || []).forEach((s: any) => {
+          counts[s.painter_project_id] = (counts[s.painter_project_id] || 0) + 1;
+        });
+      }
+
+      setProjects(
+        data.map((p: any) => ({ ...p, submission_count: counts[p.id] || 0 }))
+      );
+    }
+    setLoading(false);
+  }, [user]);
+
+  useEffect(() => {
+    getPendingCount().then(setPending);
+
+    if (user) {
+      supabase
+        .from('profiles')
+        .select('full_name')
+        .eq('user_id', user.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data?.full_name) setPainterName(data.full_name.split(' ')[0]);
+        });
+
+      const today = new Date().toISOString().split('T')[0];
+      supabase
+        .from('submissions')
+        .select('id')
+        .eq('painter_id', user.id)
+        .gte('created_at', today)
+        .then(({ data }) => setTodayCount(data?.length || 0));
+
+      const weekStart = new Date();
+      weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+      supabase
+        .from('submissions')
+        .select('sq_feet')
+        .eq('painter_id', user.id)
+        .gte('created_at', weekStart.toISOString())
+        .then(({ data }) => {
+          setWeeklySqFt(Math.round(data?.reduce((sum, s) => sum + Number(s.sq_feet || 0), 0) || 0));
+        });
+    }
+
+    loadProjects();
+  }, [user, loadProjects]);
+
+  // Edit form state
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  // Delete state
+  const [deleteTarget, setDeleteTarget] = useState<PainterProject | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+
+  const openEdit = (p: PainterProject) => {
+    setEditingId(p.id);
+    setName(p.name);
+    setCounty((p as any).county || '');
+    setWard((p as any).ward || '');
+    setSiteName((p as any).site_name || '');
+    setSeName(p.se_name || '');
+    setZsmName(p.zsm_name || '');
+    setShowForm(true);
+  };
+
+  const handleSave = async () => {
+    if (!user || !name.trim() || !county.trim()) return;
+    setSaving(true);
+    try {
+      const payload = {
+        name: name.trim(),
+        county: county.trim(),
+        subcounty: subcounty.trim() || null,
+        ward: ward.trim() || null,
+        site_name: siteName.trim() || null,
+        se_name: seName.trim() || null,
+        zsm_name: zsmName.trim() || null,
+      };
+
+      if (editingId) {
+        const { error } = await supabase.from('painter_projects').update(payload as any).eq('id', editingId);
+        if (error) throw error;
+        toast.success('Project updated!');
+      } else {
+        const { error } = await supabase.from('painter_projects').insert({
+          ...payload,
+          painter_id: user.id,
+        } as any);
+        if (error) throw error;
+        toast.success('Project created!');
+      }
+      setName(''); setCounty(''); setSubcounty(''); setWard(''); setSiteName(''); setSeName(''); setZsmName('');
+      setEditingId(null);
+      setShowForm(false);
+      loadProjects();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to save project');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleActive = async (p: PainterProject) => {
+    try {
+      if (!p.is_active && user) {
+        await supabase.from('painter_projects').update({ is_active: false } as any).eq('painter_id', user.id);
+      }
+      const { error } = await supabase.from('painter_projects').update({ is_active: !p.is_active } as any).eq('id', p.id);
+      if (error) throw error;
+      toast.success(p.is_active ? 'Project paused' : 'Project is now active');
+      loadProjects();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to update project');
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const { error } = await supabase.rpc('delete_project_with_submissions' as any, { _project_id: deleteTarget.id } as any);
+      if (error) throw error;
+      toast.success('Project and linked submissions deleted');
+      setDeleteTarget(null);
+      setDeleteConfirmText('');
+      loadProjects();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete project');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">
+            {painterName ? `Hello ${painterName} 👋` : 'Hello 👋'}
+          </h1>
+          <p className="text-muted-foreground text-sm mt-0.5">Your projects & progress</p>
+        </div>
+        <SyncBadge />
+      </div>
+
+      {/* Compact stats row */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="stat-card text-center">
+          <Camera className="w-4 h-4 text-primary mx-auto mb-1" />
+          <p className="text-lg font-bold">{todayCount}</p>
+          <p className="text-[10px] text-muted-foreground">Today</p>
+        </div>
+        <div className="stat-card text-center">
+          <Ruler className="w-4 h-4 text-primary mx-auto mb-1" />
+          <p className="text-lg font-bold">{Math.round(weeklySqFt).toLocaleString()}</p>
+          <p className="text-[10px] text-muted-foreground">Weekly Sq Ft</p>
+        </div>
+        <div className="stat-card text-center">
+          <p className="text-lg font-bold">{pending}</p>
+          <p className="text-[10px] text-muted-foreground">Pending Sync</p>
+        </div>
+      </div>
+
+      {/* Create Project Button */}
+      <Button onClick={() => { setShowForm(!showForm); setEditingId(null); setName(''); setCounty(''); setWard(''); setSiteName(''); setSeName(''); setZsmName(''); }} className="w-full h-12 text-base font-semibold">
+        <FolderPlus className="w-5 h-5 mr-2" />
+        {showForm ? 'Cancel' : 'Create New Project'}
+      </Button>
+
+      {/* Create/Edit Project Form */}
+      {showForm && (
+        <Card>
+          <CardContent className="p-4 space-y-3">
+            <h2 className="font-semibold text-sm">{editingId ? 'Edit Project' : 'New Project'}</h2>
+            <div className="space-y-1.5">
+              <Label>Project Name *</Label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Safaricom Branding Q1" className="h-12" />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label>County *</Label>
+                <Input value={county} onChange={(e) => setCounty(e.target.value)} placeholder="e.g. Nairobi" className="h-12" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Subcounty</Label>
+                <Input value={subcounty} onChange={(e) => setSubcounty(e.target.value)} placeholder="e.g. Rongai" className="h-12" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Ward</Label>
+                <Input value={ward} onChange={(e) => setWard(e.target.value)} placeholder="e.g. Westlands" className="h-12" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Site Name</Label>
+                <Input value={siteName} onChange={(e) => setSiteName(e.target.value)} placeholder="e.g. Junction Mall" className="h-12" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>SE Name</Label>
+                <Input value={seName} onChange={(e) => setSeName(e.target.value)} placeholder="e.g. Jane Doe" className="h-12" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>ZSM Name</Label>
+                <Input value={zsmName} onChange={(e) => setZsmName(e.target.value)} placeholder="e.g. John Smith" className="h-12" />
+              </div>
+            </div>
+            <Button onClick={handleSave} disabled={saving || !name.trim() || !county.trim()} className="w-full h-12">
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4 mr-1.5" />}
+              {editingId ? 'Update Project' : 'Create Project'}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Projects List */}
+      {loading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      ) : projects.length === 0 && !showForm ? (
+        <Card>
+          <CardContent className="p-8 text-center text-muted-foreground">
+            <FolderPlus className="w-10 h-10 mx-auto mb-2" />
+            <p className="font-medium">No projects yet</p>
+            <p className="text-sm mt-1">Create a project to start adding submissions</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          <h2 className="text-lg font-bold">Projects</h2>
+          {projects.map((p) => (
+            <Card key={p.id} className={p.is_active ? 'border-primary/50' : ''}>
+              <CardContent className="p-4 space-y-3">
+                {/* Project info — tap to view detail */}
+                <div
+                  className="cursor-pointer"
+                  onClick={() => navigate(`/painter/projects/${p.id}`)}
+                >
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold truncate">{p.name}</p>
+                    <Badge variant={p.is_active ? 'default' : 'secondary'} className="text-[10px] shrink-0">
+                      {p.is_active ? 'Active' : 'Paused'}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground mt-0.5">
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    {p.county}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {p.subcounty && <Badge variant="secondary" className="text-[10px]">Subcounty: {p.subcounty}</Badge>}
+                    {p.ward && <Badge variant="secondary" className="text-[10px]">Ward: {p.ward}</Badge>}
+                    {p.site_name && <Badge variant="secondary" className="text-[10px]">Site: {p.site_name}</Badge>}
+                    {p.se_name && <Badge variant="secondary" className="text-[10px]">SE: {p.se_name}</Badge>}
+                    {p.zsm_name && <Badge variant="secondary" className="text-[10px]">ZSM: {p.zsm_name}</Badge>}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1.5">
+                    {p.submission_count} {p.submission_count === 1 ? 'entry' : 'entries'}
+                  </p>
+                </div>
+
+                {/* Action buttons */}
+                <div className="flex gap-2 pt-2 border-t border-border">
+                  <Button
+                    variant={p.is_active ? 'outline' : 'default'}
+                    size="sm"
+                    className="h-9 flex-1 text-xs"
+                    onClick={() => toggleActive(p)}
+                  >
+                    <Power className={`w-4 h-4 mr-1.5 ${p.is_active ? 'text-green-500' : ''}`} />
+                    {p.is_active ? 'Pause' : 'Activate'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 flex-1 text-xs"
+                    onClick={() => openEdit(p)}
+                  >
+                    <Pencil className="w-4 h-4 mr-1.5" />
+                    Edit
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 flex-1 text-xs"
+                    onClick={() => navigate(`/painter/projects/${p.id}/budget`)}
+                  >
+                    <Wallet className="w-4 h-4 mr-1.5" />
+                    Budget
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 text-xs text-destructive hover:text-destructive"
+                    onClick={() => setDeleteTarget(p)}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Delete confirmation dialog */}
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) { setDeleteTarget(null); setDeleteConfirmText(''); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Project</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete <strong>{deleteTarget?.name}</strong>? This permanently deletes the project and all submissions tied to it.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label className="text-sm text-muted-foreground">Type <strong>DELETE</strong> to confirm</Label>
+            <Input
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder="DELETE"
+              className="h-12"
+              autoFocus
+            />
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => { setDeleteTarget(null); setDeleteConfirmText(''); }} disabled={deleting}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={deleting || deleteConfirmText !== 'DELETE'}>
+              {deleting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
+              Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default PainterDashboard;

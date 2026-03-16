@@ -1,0 +1,63 @@
+import { NavLink, useLocation } from 'react-router-dom';
+import { Home, PlusSquare, FileText, User, Calculator } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/lib/auth';
+
+const baseNavItems = [
+  { to: '/painter', icon: Home, label: 'Projects' },
+  { to: 'DYNAMIC_SUBMIT', icon: PlusSquare, label: 'New Entry' },
+  { to: '/painter/report', icon: FileText, label: 'Report' },
+  { to: '/painter/budget', icon: Calculator, label: 'Budget' },
+  { to: '/painter/profile', icon: User, label: 'Profile' },
+];
+
+const BottomNav = () => {
+  const location = useLocation();
+  const { user } = useAuth();
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    const fetchActiveProject = async () => {
+      const { data } = await supabase
+        .from('painter_projects')
+        .select('id')
+        .eq('painter_id', user.id)
+        .eq('is_active', true)
+        .maybeSingle();
+      if (data) setActiveProjectId(data.id);
+    };
+    fetchActiveProject();
+  }, [user]);
+
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 bg-card border-t z-50 safe-area-bottom">
+      <div className="flex justify-around items-center max-w-lg mx-auto">
+        {baseNavItems.map((item) => {
+          let targetPath = item.to;
+          if (item.to === 'DYNAMIC_SUBMIT') {
+            targetPath = activeProjectId ? `/painter/projects/${activeProjectId}/submit` : '/painter';
+          }
+
+          const isActive = targetPath === '/painter'
+            ? location.pathname === '/painter'
+            : location.pathname.startsWith(targetPath) && targetPath !== '/painter';
+
+          return (
+            <NavLink
+              key={item.label}
+              to={targetPath}
+              className={`bottom-nav-item flex-1 ${isActive ? 'bottom-nav-item-active' : 'bottom-nav-item-inactive'} ${item.to === 'DYNAMIC_SUBMIT' && !activeProjectId ? 'opacity-50 pointer-events-none' : ''}`}
+            >
+              <item.icon className="w-6 h-6" />
+              <span>{item.label}</span>
+            </NavLink>
+          );
+        })}
+      </div>
+    </nav>
+  );
+};
+
+export default BottomNav;

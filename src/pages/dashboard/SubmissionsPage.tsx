@@ -1,0 +1,100 @@
+import { useEffect, useState, useCallback } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { AlertTriangle, MapPin, Flag } from 'lucide-react';
+import { toast } from 'sonner';
+import { useAuth } from '@/lib/auth';
+import ListPagination from '@/components/ListPagination';
+
+const PAGE_SIZE = 20;
+
+const SubmissionsPage = () => {
+  const { user } = useAuth();
+  const [submissions, setSubmissions] = useState<any[]>([]);
+  const [page, setPage] = useState(0);
+  const [count, setCount] = useState(0);
+
+  const fetchSubmissions = useCallback(async (p: number) => {
+    const from = p * PAGE_SIZE;
+    const { data, count: total } = await supabase
+      .from('submissions')
+      .select('*', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .range(from, from + PAGE_SIZE - 1);
+    setSubmissions(data || []);
+    setCount(total || 0);
+  }, []);
+
+  useEffect(() => { fetchSubmissions(page); }, [page, fetchSubmissions]);
+
+  const handleFlag = async (submissionId: string) => {
+    if (!user) return;
+    const { error } = await supabase.from('report_flags').insert({
+      submission_id: submissionId,
+      flagged_by: user.id,
+      reason: 'Flagged for review',
+    });
+    if (error) { toast.error(error.message); return; }
+
+    await supabase.from('submissions').update({ status: 'flagged' }).eq('id', submissionId);
+    toast.success('Submission flagged');
+    fetchSubmissions(page);
+  };
+
+  const totalPages = Math.ceil(count / PAGE_SIZE);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">All Submissions</h1>
+        <span className="text-sm text-muted-foreground">{count} total</span>
+      </div>
+      {submissions.length === 0 ? (
+        <div className="bg-card rounded-xl border p-8 text-center text-muted-foreground">
+          <p>No submissions yet</p>
+        </div>
+      ) : (
+        <>
+          {submissions.map((s) => (
+            <Card key={s.id} className={s.status === 'flagged' ? 'border-destructive' : ''}>
+              <CardContent className="p-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="font-semibold">#{s.entry_number} — {s.shop_name}</p>
+                    <p className="text-sm text-muted-foreground">{Math.round(Number(s.sq_feet))} sq ft</p>
+                    <p className="text-xs text-muted-foreground">{new Date(s.created_at).toLocaleDateString()}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {s.status === 'flagged' ? (
+                      <Badge variant="destructive"><AlertTriangle className="w-3 h-3 mr-1" />Flagged</Badge>
+                    ) : (
+                      <Button variant="ghost" size="sm" onClick={() => handleFlag(s.id)}>
+                        <Flag className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                {s.latitude && s.longitude && (
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-2">
+                    <MapPin className="w-3 h-3" /> {s.latitude.toFixed(4)}, {s.longitude.toFixed(4)}
+                  </div>
+                )}
+                {(s.before_photo_url || s.after_photo_url) && (
+                  <div className="grid grid-cols-2 gap-2 mt-3">
+                    {s.before_photo_url && <img src={s.before_photo_url} alt="Before" className="rounded-lg aspect-square object-cover" />}
+                    {s.after_photo_url && <img src={s.after_photo_url} alt="After" className="rounded-lg aspect-square object-cover" />}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+          <ListPagination page={page} totalPages={totalPages} onPageChange={setPage} />
+        </>
+      )}
+    </div>
+  );
+};
+
+export default SubmissionsPage;

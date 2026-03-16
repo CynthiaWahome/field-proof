@@ -1,0 +1,76 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/lib/auth';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Check, FileText } from 'lucide-react';
+import { toast } from 'sonner';
+
+const ApprovalsPage = () => {
+  const { role } = useAuth();
+  const [reports, setReports] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const pendingStatus = role === 'se' ? 'pending_se' : 'pending_zsm';
+
+  const fetchReports = async () => {
+    const { data } = await supabase
+      .from('weekly_reports')
+      .select('*, allocations(id, painter_id, regions(name))')
+      .eq('status', pendingStatus)
+      .order('week_start', { ascending: false });
+    setReports(data || []);
+    setLoading(false);
+  };
+
+  useEffect(() => { fetchReports(); }, [role]);
+
+  const handleApprove = async (reportId: string) => {
+    const nextStatus = role === 'se' ? 'pending_zsm' : 'approved';
+    const { error } = await supabase
+      .from('weekly_reports')
+      .update({ status: nextStatus })
+      .eq('id', reportId);
+    if (error) { toast.error(error.message); return; }
+    toast.success('Report approved');
+    fetchReports();
+  };
+
+  if (loading) return <p className="text-center py-8 text-muted-foreground">Loading...</p>;
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">Pending Approvals</h1>
+      {reports.length === 0 ? (
+        <div className="bg-card rounded-xl border p-8 text-center text-muted-foreground">
+          <FileText className="w-10 h-10 mx-auto mb-2" />
+          <p>No reports pending your approval</p>
+        </div>
+      ) : (
+        reports.map((r) => (
+          <Card key={r.id}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center justify-between">
+                {r.allocations?.regions?.name || 'Region'}
+                <Badge variant="secondary">{r.status}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="text-sm text-muted-foreground">
+                <p>Week: {new Date(r.week_start).toLocaleDateString()} — {new Date(r.week_end).toLocaleDateString()}</p>
+                <p>Total: {r.total_sq_feet} sq ft</p>
+              </div>
+              <Button onClick={() => handleApprove(r.id)} className="w-full h-12">
+                <Check className="w-4 h-4 mr-2" />
+                Approve
+              </Button>
+            </CardContent>
+          </Card>
+        ))
+      )}
+    </div>
+  );
+};
+
+export default ApprovalsPage;

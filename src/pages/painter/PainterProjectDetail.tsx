@@ -1,0 +1,493 @@
+import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/lib/auth';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { ArrowLeft, Camera, MapPin, Loader2, Trash2, Pencil, AlertTriangle, Check, X, ChevronLeft, ChevronRight, CalendarIcon } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+import ListPagination from '@/components/ListPagination';
+import { db } from '@/lib/db';
+import { onSyncChange } from '@/lib/sync';
+import { toast } from 'sonner';
+
+interface Submission {
+  id: string;
+  shop_name: string;
+  sq_feet: number;
+  entry_number: number;
+  status: string;
+  before_photo_url: string | null;
+  after_photo_url: string | null;
+  created_at: string;
+  source: 'remote' | 'local';
+  localId?: number;
+}
+
+interface ProjectInfo {
+  id: string;
+  name: string;
+  county: string;
+  subcounty: string | null;
+  ward: string | null;
+  site_name: string | null;
+  se_name: string | null;
+  zsm_name: string | null;
+  is_active: boolean;
+}
+
+const EDITABLE_STATUSES = ['draft', 'queued', 'failed'];
+
+const statusBadge = (status: string) => {
+  switch (status) {
+    case 'submitted': return <Badge className="bg-primary text-primary-foreground text-[10px]">Submitted</Badge>;
+    case 'approved': return <Badge variant="secondary" className="text-[10px]">Approved</Badge>;
+    case 'flagged': return <Badge variant="destructive" className="text-[10px]"><AlertTriangle className="w-3 h-3 mr-1" />Flagged</Badge>;
+    case 'queued': return <Badge variant="secondary" className="text-[10px]">Queued</Badge>;
+    case 'syncing': return <Badge variant="secondary" className="text-[10px]">Syncing</Badge>;
+    case 'failed': return <Badge variant="destructive" className="text-[10px]">Sync Failed</Badge>;
+    case 'draft': return <Badge variant="outline" className="text-[10px]">Draft</Badge>;
+    default: return <Badge variant="outline" className="text-[10px]">{status}</Badge>;
+  }
+};
+
+function startOfDay(d: Date) {
+  const r = new Date(d);
+  r.setHours(0, 0, 0, 0);
+  return r;
+}
+function endOfDay(d: Date) {
+  const r = new Date(d);
+  r.setHours(23, 59, 59, 999);
+  return r;
+}
+
+const PainterProjectDetail = () => {
+  const { projectId } = useParams<{ projectId: string }>();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [project, setProject] = useState<ProjectInfo | null>(null);
+  const [allSubmissions, setAllSubmissions] = useState<Submission[]>([]);
+  const [loading, setLoading] = useState(true);
+  
+  // Filters
+  const [tab, setTab] = useState<'all' | 'daily' | 'weekly'>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [dailyDate, setDailyDate] = useState<Date>(new Date());
+  const [weekStart, setWeekStart] = useState<Date>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - d.getDay()); 
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
+  const [weekEnd, setWeekEnd] = useState<Date>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - d.getDay() + 6);
+    d.setHours(23, 59, 59, 999);
+    return d;
+  });
+
+  const [subPage, setSubPage] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState({ name: '', county: '', subcounty: '', ward: '', site_name: '', se_name: '', zsm_name: '' });
+  const [saving, setSaving] = useState(false);
+
+  const loadData = useCallback(async () => {
+    if (!user || !projectId) return;
+
+    const [projRes, subsRes, localRows] = await Promise.all([
+      supabase.from('painter_projects').select('*').eq('id', projectId).eq('painter_id', user.id).maybeSingle(),
+      supabase.from('submissions').select('id, shop_name, sq_feet, entry_number, status, before_photo_url, after_photo_url, created_at')
+        .eq('painter_project_id', projectId).eq('painter_id', user.id).order('created_at', { ascending: false }),
+      db.submissions.where('painter_id').equals(user.id).toArray(),
+    ]);
+
+    if (projRes.data) setProject(projRes.data as any);
+
+    const localPending = localRows
+      .filter((r) => ['queued', 'syncing', 'failed'].includes(r.status) && r.painter_project_id === projectId)
+      .map((r) => ({
+        id: `local-${r.localId}`,
+        shop_name: r.shop_name,
+        sq_feet: r.sq_feet,
+        entry_number: r.entry_number ?? 0,
+        status: r.status,
+        before_photo_url: r.before_photo_blob instanceof Blob ? URL.createObjectURL(r.before_photo_blob) : null,
+        after_photo_url: r.after_photo_blob instanceof Blob ? URL.createObjectURL(r.after_photo_blob) : null,
+        created_at: r.created_at,
+        source: 'local' as const,
+        localId: r.id,
+      }));
+
+    const remoteRows = (subsRes.data || []).map((s: any) => ({ ...s, source: 'remote' as const }));
+
+    setAllSubmissions(
+      [...localPending, ...remoteRows].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    );
+    setLoading(false);
+  }, [user, projectId]);
+
+  const filteredSubmissions = useMemo(() => {
+    return allSubmissions.filter(s => {
+      // 1. Status Filter
+      if (statusFilter !== 'all' && s.status !== statusFilter) {
+        return false;
+      }
+
+      // 2. Date Filter
+      const d = new Date(s.created_at).getTime();
+      if (tab === 'daily') {
+        if (d < startOfDay(dailyDate).getTime() || d > endOfDay(dailyDate).getTime()) return false;
+      } else if (tab === 'weekly') {
+        if (d < startOfDay(weekStart).getTime() || d > endOfDay(weekEnd).getTime()) return false;
+      }
+
+      return true;
+    });
+  }, [allSubmissions, tab, statusFilter, dailyDate, weekStart, weekEnd]);
+
+  // Reset page to 0 if filters change
+  useEffect(() => {
+    setSubPage(0);
+  }, [tab, statusFilter, dailyDate, weekStart, weekEnd]);
+
+  const SUB_PAGE_SIZE = 10;
+  const subTotalPages = Math.ceil(filteredSubmissions.length / SUB_PAGE_SIZE);
+  const paginatedSubmissions = useMemo(
+    () => filteredSubmissions.slice(subPage * SUB_PAGE_SIZE, (subPage + 1) * SUB_PAGE_SIZE),
+    [filteredSubmissions, subPage]
+  );
+
+  useEffect(() => {
+    loadData();
+    const unsub = onSyncChange(loadData);
+    return () => { unsub(); };
+  }, [loadData]);
+
+  const handleDeleteLocal = async (localId: number) => {
+    try {
+      await db.submissions.delete(localId);
+      toast.success('Submission deleted');
+      loadData();
+    } catch {
+      toast.error('Failed to delete');
+    }
+  };
+
+  const handleDeleteRemote = async (id: string) => {
+    try {
+      const { error } = await supabase.from('submissions').delete().eq('id', id);
+      if (error) throw error;
+      toast.success('Submission deleted');
+      loadData();
+    } catch {
+      toast.error('Failed to delete');
+    }
+  };
+
+  const startEditing = () => {
+    if (!project) return;
+    setEditForm({
+      name: project.name,
+      county: project.county,
+      subcounty: project.subcounty || '',
+      ward: project.ward || '',
+      site_name: project.site_name || '',
+      se_name: project.se_name || '',
+      zsm_name: project.zsm_name || '',
+    });
+    setEditing(true);
+  };
+
+  const handleSaveProject = async () => {
+    if (!projectId || !editForm.name.trim() || !editForm.county.trim()) {
+      toast.error('Name and county are required');
+      return;
+    }
+    setSaving(true);
+    const { error } = await supabase.from('painter_projects').update({
+      name: editForm.name.trim(),
+      county: editForm.county.trim(),
+      subcounty: editForm.subcounty.trim() || null,
+      ward: editForm.ward.trim() || null,
+      site_name: editForm.site_name.trim() || null,
+      se_name: editForm.se_name.trim() || null,
+      zsm_name: editForm.zsm_name.trim() || null,
+    }).eq('id', projectId);
+    setSaving(false);
+    if (error) {
+      toast.error('Failed to update project');
+    } else {
+      toast.success('Project updated');
+      setEditing(false);
+      loadData();
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!project) {
+    return (
+      <div className="space-y-4">
+        <p className="text-muted-foreground text-center py-8">Project not found</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+
+      {/* Project info */}
+      <Card>
+        <CardContent className="p-4">
+          {editing ? (
+            <div className="space-y-3">
+              <div>
+                <Label htmlFor="edit-name" className="text-xs">Project Name *</Label>
+                <Input id="edit-name" value={editForm.name} onChange={(e) => setEditForm(f => ({ ...f, name: e.target.value }))} />
+              </div>
+              <div>
+                <Label htmlFor="edit-county" className="text-xs">County *</Label>
+                <Input id="edit-county" value={editForm.county} onChange={(e) => setEditForm(f => ({ ...f, county: e.target.value }))} />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label htmlFor="edit-subcounty" className="text-xs">Subcounty</Label>
+                  <Input id="edit-subcounty" value={editForm.subcounty} onChange={(e) => setEditForm(f => ({ ...f, subcounty: e.target.value }))} />
+                </div>
+                <div>
+                  <Label htmlFor="edit-ward" className="text-xs">Ward</Label>
+                  <Input id="edit-ward" value={editForm.ward} onChange={(e) => setEditForm(f => ({ ...f, ward: e.target.value }))} />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="edit-site" className="text-xs">Site Name</Label>
+                <Input id="edit-site" value={editForm.site_name} onChange={(e) => setEditForm(f => ({ ...f, site_name: e.target.value }))} />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label htmlFor="edit-se" className="text-xs">SE Name</Label>
+                  <Input id="edit-se" value={editForm.se_name} onChange={(e) => setEditForm(f => ({ ...f, se_name: e.target.value }))} />
+                </div>
+                <div>
+                  <Label htmlFor="edit-zsm" className="text-xs">ZSM Name</Label>
+                  <Input id="edit-zsm" value={editForm.zsm_name} onChange={(e) => setEditForm(f => ({ ...f, zsm_name: e.target.value }))} />
+                </div>
+              </div>
+              <div className="flex gap-2 pt-1">
+                <Button size="sm" onClick={handleSaveProject} disabled={saving} className="flex-1">
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Check className="w-4 h-4 mr-1" />} Save
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setEditing(false)} disabled={saving}>
+                  <X className="w-4 h-4 mr-1" /> Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h1 className="text-xl font-bold">{project.name}</h1>
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    <Badge variant="outline" className="text-[10px]">{project.county}</Badge>
+                    {project.subcounty && <Badge variant="outline" className="text-[10px]">{project.subcounty}</Badge>}
+                    {project.ward && <Badge variant="outline" className="text-[10px]">{project.ward}</Badge>}
+                    {project.site_name && <Badge variant="outline" className="text-[10px]">{project.site_name}</Badge>}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={startEditing}>
+                    <Pencil className="w-4 h-4" />
+                  </Button>
+                  <Badge variant={project.is_active ? 'default' : 'secondary'} className="text-[10px]">
+                    {project.is_active ? 'Active' : 'Closed'}
+                  </Badge>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {project.se_name && <Badge variant="secondary" className="text-[10px]">SE: {project.se_name}</Badge>}
+                {project.zsm_name && <Badge variant="secondary" className="text-[10px]">ZSM: {project.zsm_name}</Badge>}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Submissions Header & Filters */}
+      <div className="space-y-3 mt-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold">Submissions ({filteredSubmissions.length})</h2>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-[110px] h-8 text-xs">
+              <SelectValue placeholder="All Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="submitted">Submitted</SelectItem>
+              <SelectItem value="approved">Approved</SelectItem>
+              <SelectItem value="flagged">Flagged</SelectItem>
+              <SelectItem value="draft">Drafts</SelectItem>
+              <SelectItem value="failed">Failed</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <Tabs value={tab} onValueChange={(v) => setTab(v as 'all' | 'daily' | 'weekly')}>
+          <div className="flex items-center gap-2">
+            <TabsList className="grid grid-cols-3 shrink-0 h-8">
+              <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
+              <TabsTrigger value="daily" className="text-xs">Daily</TabsTrigger>
+              <TabsTrigger value="weekly" className="text-xs">Weekly</TabsTrigger>
+            </TabsList>
+
+            {tab === 'daily' && (
+              <div className="flex items-center gap-1 flex-1">
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => setDailyDate((d) => { const n = new Date(d); n.setDate(n.getDate() - 1); return n; })}>
+                  <ChevronLeft className="w-4 h-4" />
+                </Button>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="gap-1.5 h-8 flex-1 text-xs px-2">
+                      <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+                      {format(dailyDate, 'dd MMM yy')}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="center">
+                    <Calendar mode="single" selected={dailyDate} onSelect={(d) => d && setDailyDate(d)} disabled={(d) => d > new Date()} className={cn("p-3 pointer-events-auto")} />
+                  </PopoverContent>
+                </Popover>
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => setDailyDate((d) => { const n = new Date(d); n.setDate(n.getDate() + 1); return n; })} disabled={startOfDay(dailyDate).getTime() >= startOfDay(new Date()).getTime()}>
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
+            )}
+
+            {tab === 'weekly' && (
+              <div className="flex items-center gap-1 flex-1">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="gap-1.5 h-8 flex-1 text-xs px-2">
+                      <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+                      {format(weekStart, 'dd MMM')}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar mode="single" selected={weekStart} onSelect={(d) => d && setWeekStart(d)} disabled={(d) => d > new Date()} className={cn("p-3 pointer-events-auto")} />
+                  </PopoverContent>
+                </Popover>
+                <span className="text-muted-foreground text-xs shrink-0">→</span>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="gap-1.5 h-8 flex-1 text-xs px-2">
+                      <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+                      {format(weekEnd, 'dd MMM')}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="end">
+                    <Calendar mode="single" selected={weekEnd} onSelect={(d) => d && setWeekEnd(d)} disabled={(d) => d > new Date() || d < weekStart} className={cn("p-3 pointer-events-auto")} />
+                  </PopoverContent>
+                </Popover>
+              </div>
+            )}
+          </div>
+        </Tabs>
+      </div>
+
+      {filteredSubmissions.length === 0 ? (
+        <Card>
+          <CardContent className="p-8 text-center text-muted-foreground">
+            <p>No submissions yet</p>
+            <p className="text-sm mt-1">Tap "New Submission" to add your first entry</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          {paginatedSubmissions.map((s) => {
+            const canEdit = EDITABLE_STATUSES.includes(s.status);
+            return (
+              <Card key={s.id} className={s.status === 'flagged' ? 'border-destructive' : ''}>
+                <CardContent className="p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <p className="font-semibold text-sm truncate">
+                          {s.entry_number > 0 ? `${s.entry_number}. ` : ''}{s.shop_name}
+                        </p>
+                        {s.source === 'local' && <Badge variant="outline" className="text-[10px]">Local</Badge>}
+                      </div>
+                      <p className="text-xs text-muted-foreground">{Math.round(Number(s.sq_feet))} sq ft</p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">{new Date(s.created_at).toLocaleDateString()}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {statusBadge(s.status)}
+                    </div>
+                  </div>
+
+                  {(s.before_photo_url || s.after_photo_url) && (
+                    <div className="grid grid-cols-2 gap-1.5 mt-2">
+                      {s.before_photo_url && <img src={s.before_photo_url} alt="Before" className="rounded aspect-[4/3] object-contain bg-muted w-full" />}
+                      {s.after_photo_url && <img src={s.after_photo_url} alt="After" className="rounded aspect-[4/3] object-contain bg-muted w-full" />}
+                    </div>
+                  )}
+
+                  {/* CRUD actions for editable submissions */}
+                  {canEdit && (
+                    <div className="flex gap-2 mt-2 pt-2 border-t border-border">
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="destructive" size="sm" className="h-8 text-xs">
+                            <Trash2 className="w-3.5 h-3.5 mr-1" /> Delete
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete submission?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently remove "{s.shop_name}" from this project. This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => {
+                                if (s.source === 'local' && s.localId) {
+                                  handleDeleteLocal(s.localId);
+                                } else {
+                                  handleDeleteRemote(s.id);
+                                }
+                              }}
+                            >
+                              Delete
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+          <ListPagination page={subPage} totalPages={subTotalPages} onPageChange={setSubPage} />
+        </>
+      )}
+    </div>
+  );
+};
+
+export default PainterProjectDetail;
