@@ -17,7 +17,7 @@ async function main() {
   };
   
   try {
-    const docxBlob = await generateDailyDocx([fakeSubmission as any], 'Test Area', 'Test Painter', '11/03/2026');
+    const docxBlob = await generateDailyDocx([fakeSubmission as any], 'Test Area', 'Test FieldWorker', '11/03/2026');
     const arrayBuffer = await docxBlob.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     fs.writeFileSync('/tmp/test-layout.docx', buffer);

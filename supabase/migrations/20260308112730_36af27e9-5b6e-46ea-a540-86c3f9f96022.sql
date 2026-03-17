@@ -44,10 +44,10 @@ CREATE TABLE public.allocations (
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
 ALTER TABLE public.allocations ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Painters see own allocations" ON public.allocations FOR SELECT TO authenticated USING (auth.uid() = painter_id);
+CREATE POLICY "FieldWorkers see own allocations" ON public.allocations FOR SELECT TO authenticated USING (auth.uid() = painter_id);
 CREATE POLICY "Admins manage allocations" ON public.allocations FOR ALL TO authenticated USING (public.has_role(auth.uid(), 'admin'));
-CREATE POLICY "SE view allocations" ON public.allocations FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'se'));
-CREATE POLICY "ZSM view allocations" ON public.allocations FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'zsm'));
+CREATE POLICY "Supervisor view allocations" ON public.allocations FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'supervisor'));
+CREATE POLICY "Manager view allocations" ON public.allocations FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'manager'));
 
 -- Recreate submissions with shop details, before/after photos, entry_number
 CREATE TABLE public.submissions (
@@ -68,12 +68,12 @@ CREATE TABLE public.submissions (
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
 ALTER TABLE public.submissions ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Painters see own submissions" ON public.submissions FOR SELECT TO authenticated USING (auth.uid() = painter_id);
-CREATE POLICY "Painters create submissions" ON public.submissions FOR INSERT TO authenticated WITH CHECK (auth.uid() = painter_id);
-CREATE POLICY "Painters update own draft submissions" ON public.submissions FOR UPDATE TO authenticated USING (auth.uid() = painter_id AND status = 'draft');
+CREATE POLICY "FieldWorkers see own submissions" ON public.submissions FOR SELECT TO authenticated USING (auth.uid() = painter_id);
+CREATE POLICY "FieldWorkers create submissions" ON public.submissions FOR INSERT TO authenticated WITH CHECK (auth.uid() = painter_id);
+CREATE POLICY "FieldWorkers update own draft submissions" ON public.submissions FOR UPDATE TO authenticated USING (auth.uid() = painter_id AND status = 'draft');
 CREATE POLICY "Admins manage submissions" ON public.submissions FOR ALL TO authenticated USING (public.has_role(auth.uid(), 'admin'));
-CREATE POLICY "SE view submissions" ON public.submissions FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'se'));
-CREATE POLICY "ZSM view submissions" ON public.submissions FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'zsm'));
+CREATE POLICY "Supervisor view submissions" ON public.submissions FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'supervisor'));
+CREATE POLICY "Manager view submissions" ON public.submissions FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'manager'));
 
 -- Recreate weekly_reports with allocation-based model and approval workflow
 CREATE TABLE public.weekly_reports (
@@ -89,11 +89,11 @@ CREATE TABLE public.weekly_reports (
 );
 ALTER TABLE public.weekly_reports ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Admins manage reports" ON public.weekly_reports FOR ALL TO authenticated USING (public.has_role(auth.uid(), 'admin'));
-CREATE POLICY "SE view and update reports" ON public.weekly_reports FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'se'));
-CREATE POLICY "SE update reports" ON public.weekly_reports FOR UPDATE TO authenticated USING (public.has_role(auth.uid(), 'se'));
-CREATE POLICY "ZSM view and update reports" ON public.weekly_reports FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'zsm'));
-CREATE POLICY "ZSM update reports" ON public.weekly_reports FOR UPDATE TO authenticated USING (public.has_role(auth.uid(), 'zsm'));
-CREATE POLICY "Painters view own reports" ON public.weekly_reports FOR SELECT TO authenticated USING (
+CREATE POLICY "Supervisor view and update reports" ON public.weekly_reports FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'supervisor'));
+CREATE POLICY "Supervisor update reports" ON public.weekly_reports FOR UPDATE TO authenticated USING (public.has_role(auth.uid(), 'supervisor'));
+CREATE POLICY "Manager view and update reports" ON public.weekly_reports FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'manager'));
+CREATE POLICY "Manager update reports" ON public.weekly_reports FOR UPDATE TO authenticated USING (public.has_role(auth.uid(), 'manager'));
+CREATE POLICY "FieldWorkers view own reports" ON public.weekly_reports FOR SELECT TO authenticated USING (
   EXISTS (SELECT 1 FROM public.allocations a WHERE a.id = allocation_id AND a.painter_id = auth.uid())
 );
 
@@ -108,9 +108,9 @@ CREATE TABLE public.report_flags (
 );
 ALTER TABLE public.report_flags ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Admins manage flags" ON public.report_flags FOR ALL TO authenticated USING (public.has_role(auth.uid(), 'admin'));
-CREATE POLICY "SE manage flags" ON public.report_flags FOR ALL TO authenticated USING (public.has_role(auth.uid(), 'se'));
-CREATE POLICY "ZSM view flags" ON public.report_flags FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'zsm'));
-CREATE POLICY "Painters see own flags" ON public.report_flags FOR SELECT TO authenticated USING (
+CREATE POLICY "Supervisor manage flags" ON public.report_flags FOR ALL TO authenticated USING (public.has_role(auth.uid(), 'supervisor'));
+CREATE POLICY "Manager view flags" ON public.report_flags FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'manager'));
+CREATE POLICY "FieldWorkers see own flags" ON public.report_flags FOR SELECT TO authenticated USING (
   EXISTS (SELECT 1 FROM public.submissions s WHERE s.id = submission_id AND s.painter_id = auth.uid())
 );
 

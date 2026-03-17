@@ -10,7 +10,7 @@ export function generateExcel(data: ReportData): Blob {
     [],
     ['Project', data.projectName],
     ['Region', data.regionName],
-    ['Painter', data.painterName],
+    ['FieldWorker', data.painterName],
     ['Week', `${data.weekStart} — ${data.weekEnd}`],
     ['Total Entries', data.submissions.length],
     ['Total Sq Ft', data.totalSqFt],
@@ -19,7 +19,7 @@ export function generateExcel(data: ReportData): Blob {
   summaryWs['!cols'] = [{ wch: 16 }, { wch: 30 }];
   XLSX.utils.book_append_sheet(wb, summaryWs, 'Summary');
 
-  // Painter detail sheet
+  // FieldWorker detail sheet
   const header = ['#', 'Shop Name', 'Phone', 'Sq Ft', 'Latitude', 'Longitude', 'Date', 'Status', 'Before Photo', 'After Photo'];
   const rows = data.submissions.map((s) => [
     s.entry_number,

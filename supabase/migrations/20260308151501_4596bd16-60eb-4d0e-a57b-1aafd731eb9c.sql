@@ -1,38 +1,38 @@
 
 -- Fix painter_projects policies: drop RESTRICTIVE, recreate as PERMISSIVE
-DROP POLICY IF EXISTS "Painters manage own projects" ON public.painter_projects;
-DROP POLICY IF EXISTS "Admins view all painter projects" ON public.painter_projects;
+DROP POLICY IF EXISTS "FieldWorkers manage own projects" ON public.painter_projects;
+DROP POLICY IF EXISTS "Admins view all field_worker projects" ON public.painter_projects;
 
-CREATE POLICY "Painters manage own projects"
+CREATE POLICY "FieldWorkers manage own projects"
 ON public.painter_projects
 FOR ALL
 TO authenticated
 USING (auth.uid() = painter_id)
 WITH CHECK (auth.uid() = painter_id);
 
-CREATE POLICY "Admins view all painter projects"
+CREATE POLICY "Admins view all field_worker projects"
 ON public.painter_projects
 FOR SELECT
 TO authenticated
 USING (public.has_role(auth.uid(), 'admin'::app_role));
 
 -- Fix submissions policies
-DROP POLICY IF EXISTS "Painters see own submissions" ON public.submissions;
-DROP POLICY IF EXISTS "Painters create submissions" ON public.submissions;
-DROP POLICY IF EXISTS "Painters update own draft submissions" ON public.submissions;
+DROP POLICY IF EXISTS "FieldWorkers see own submissions" ON public.submissions;
+DROP POLICY IF EXISTS "FieldWorkers create submissions" ON public.submissions;
+DROP POLICY IF EXISTS "FieldWorkers update own draft submissions" ON public.submissions;
 DROP POLICY IF EXISTS "Admins manage submissions" ON public.submissions;
-DROP POLICY IF EXISTS "SE view submissions" ON public.submissions;
-DROP POLICY IF EXISTS "ZSM view submissions" ON public.submissions;
+DROP POLICY IF EXISTS "Supervisor view submissions" ON public.submissions;
+DROP POLICY IF EXISTS "Manager view submissions" ON public.submissions;
 
-CREATE POLICY "Painters see own submissions"
+CREATE POLICY "FieldWorkers see own submissions"
 ON public.submissions FOR SELECT TO authenticated
 USING (auth.uid() = painter_id);
 
-CREATE POLICY "Painters create submissions"
+CREATE POLICY "FieldWorkers create submissions"
 ON public.submissions FOR INSERT TO authenticated
 WITH CHECK (auth.uid() = painter_id);
 
-CREATE POLICY "Painters update own draft submissions"
+CREATE POLICY "FieldWorkers update own draft submissions"
 ON public.submissions FOR UPDATE TO authenticated
 USING (auth.uid() = painter_id);
 
@@ -40,13 +40,13 @@ CREATE POLICY "Admins manage submissions"
 ON public.submissions FOR ALL TO authenticated
 USING (public.has_role(auth.uid(), 'admin'::app_role));
 
-CREATE POLICY "SE view submissions"
+CREATE POLICY "Supervisor view submissions"
 ON public.submissions FOR SELECT TO authenticated
-USING (public.has_role(auth.uid(), 'se'::app_role));
+USING (public.has_role(auth.uid(), 'supervisor'::app_role));
 
-CREATE POLICY "ZSM view submissions"
+CREATE POLICY "Manager view submissions"
 ON public.submissions FOR SELECT TO authenticated
-USING (public.has_role(auth.uid(), 'zsm'::app_role));
+USING (public.has_role(auth.uid(), 'manager'::app_role));
 
 -- Fix user_roles policies
 DROP POLICY IF EXISTS "Users can read own roles" ON public.user_roles;
@@ -78,12 +78,12 @@ ON public.profiles FOR INSERT TO authenticated
 WITH CHECK (auth.uid() = user_id);
 
 -- Fix allocations policies
-DROP POLICY IF EXISTS "Painters see own allocations" ON public.allocations;
+DROP POLICY IF EXISTS "FieldWorkers see own allocations" ON public.allocations;
 DROP POLICY IF EXISTS "Admins manage allocations" ON public.allocations;
-DROP POLICY IF EXISTS "SE view allocations" ON public.allocations;
-DROP POLICY IF EXISTS "ZSM view allocations" ON public.allocations;
+DROP POLICY IF EXISTS "Supervisor view allocations" ON public.allocations;
+DROP POLICY IF EXISTS "Manager view allocations" ON public.allocations;
 
-CREATE POLICY "Painters see own allocations"
+CREATE POLICY "FieldWorkers see own allocations"
 ON public.allocations FOR SELECT TO authenticated
 USING (auth.uid() = painter_id);
 
@@ -91,13 +91,13 @@ CREATE POLICY "Admins manage allocations"
 ON public.allocations FOR ALL TO authenticated
 USING (public.has_role(auth.uid(), 'admin'::app_role));
 
-CREATE POLICY "SE view allocations"
+CREATE POLICY "Supervisor view allocations"
 ON public.allocations FOR SELECT TO authenticated
-USING (public.has_role(auth.uid(), 'se'::app_role));
+USING (public.has_role(auth.uid(), 'supervisor'::app_role));
 
-CREATE POLICY "ZSM view allocations"
+CREATE POLICY "Manager view allocations"
 ON public.allocations FOR SELECT TO authenticated
-USING (public.has_role(auth.uid(), 'zsm'::app_role));
+USING (public.has_role(auth.uid(), 'manager'::app_role));
 
 -- Fix audit_log policies
 DROP POLICY IF EXISTS "Admin view audit log" ON public.audit_log;
@@ -113,23 +113,23 @@ USING (public.has_role(auth.uid(), 'auditor'::app_role));
 
 -- Fix report_flags policies
 DROP POLICY IF EXISTS "Admins manage flags" ON public.report_flags;
-DROP POLICY IF EXISTS "SE manage flags" ON public.report_flags;
-DROP POLICY IF EXISTS "ZSM view flags" ON public.report_flags;
-DROP POLICY IF EXISTS "Painters see own flags" ON public.report_flags;
+DROP POLICY IF EXISTS "Supervisor manage flags" ON public.report_flags;
+DROP POLICY IF EXISTS "Manager view flags" ON public.report_flags;
+DROP POLICY IF EXISTS "FieldWorkers see own flags" ON public.report_flags;
 
 CREATE POLICY "Admins manage flags"
 ON public.report_flags FOR ALL TO authenticated
 USING (public.has_role(auth.uid(), 'admin'::app_role));
 
-CREATE POLICY "SE manage flags"
+CREATE POLICY "Supervisor manage flags"
 ON public.report_flags FOR ALL TO authenticated
-USING (public.has_role(auth.uid(), 'se'::app_role));
+USING (public.has_role(auth.uid(), 'supervisor'::app_role));
 
-CREATE POLICY "ZSM view flags"
+CREATE POLICY "Manager view flags"
 ON public.report_flags FOR SELECT TO authenticated
-USING (public.has_role(auth.uid(), 'zsm'::app_role));
+USING (public.has_role(auth.uid(), 'manager'::app_role));
 
-CREATE POLICY "Painters see own flags"
+CREATE POLICY "FieldWorkers see own flags"
 ON public.report_flags FOR SELECT TO authenticated
 USING (EXISTS (SELECT 1 FROM submissions s WHERE s.id = report_flags.submission_id AND s.painter_id = auth.uid()));
 
@@ -159,32 +159,32 @@ USING (public.has_role(auth.uid(), 'admin'::app_role));
 
 -- Fix weekly_reports policies
 DROP POLICY IF EXISTS "Admins manage reports" ON public.weekly_reports;
-DROP POLICY IF EXISTS "SE view reports" ON public.weekly_reports;
-DROP POLICY IF EXISTS "SE update reports" ON public.weekly_reports;
-DROP POLICY IF EXISTS "ZSM view reports" ON public.weekly_reports;
-DROP POLICY IF EXISTS "ZSM update reports" ON public.weekly_reports;
-DROP POLICY IF EXISTS "Painters view own reports" ON public.weekly_reports;
+DROP POLICY IF EXISTS "Supervisor view reports" ON public.weekly_reports;
+DROP POLICY IF EXISTS "Supervisor update reports" ON public.weekly_reports;
+DROP POLICY IF EXISTS "Manager view reports" ON public.weekly_reports;
+DROP POLICY IF EXISTS "Manager update reports" ON public.weekly_reports;
+DROP POLICY IF EXISTS "FieldWorkers view own reports" ON public.weekly_reports;
 
 CREATE POLICY "Admins manage reports"
 ON public.weekly_reports FOR ALL TO authenticated
 USING (public.has_role(auth.uid(), 'admin'::app_role));
 
-CREATE POLICY "SE view reports"
+CREATE POLICY "Supervisor view reports"
 ON public.weekly_reports FOR SELECT TO authenticated
-USING (public.has_role(auth.uid(), 'se'::app_role));
+USING (public.has_role(auth.uid(), 'supervisor'::app_role));
 
-CREATE POLICY "SE update reports"
+CREATE POLICY "Supervisor update reports"
 ON public.weekly_reports FOR UPDATE TO authenticated
-USING (public.has_role(auth.uid(), 'se'::app_role));
+USING (public.has_role(auth.uid(), 'supervisor'::app_role));
 
-CREATE POLICY "ZSM view reports"
+CREATE POLICY "Manager view reports"
 ON public.weekly_reports FOR SELECT TO authenticated
-USING (public.has_role(auth.uid(), 'zsm'::app_role));
+USING (public.has_role(auth.uid(), 'manager'::app_role));
 
-CREATE POLICY "ZSM update reports"
+CREATE POLICY "Manager update reports"
 ON public.weekly_reports FOR UPDATE TO authenticated
-USING (public.has_role(auth.uid(), 'zsm'::app_role));
+USING (public.has_role(auth.uid(), 'manager'::app_role));
 
-CREATE POLICY "Painters view own reports"
+CREATE POLICY "FieldWorkers view own reports"
 ON public.weekly_reports FOR SELECT TO authenticated
 USING (EXISTS (SELECT 1 FROM allocations a WHERE a.id = weekly_reports.allocation_id AND a.painter_id = auth.uid()));

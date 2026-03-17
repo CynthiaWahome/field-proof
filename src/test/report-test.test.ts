@@ -32,10 +32,10 @@ test('fetch data and test report generation for 11/03/2026', async () => {
   };
   
   try {
-    const docxBlob = await generateDailyDocx([fakeSubmission], 'Test Area', 'Test Painter', '11/03/2026');
+    const docxBlob = await generateDailyDocx([fakeSubmission], 'Test Area', 'Test FieldWorker', '11/03/2026');
     console.log('DOCX Blob generated successfully:', docxBlob.size, 'bytes');
     
-    const pptxBlob = await generatePhotoPptx([fakeSubmission], 'Test Painter', '11/03/2026');
+    const pptxBlob = await generatePhotoPptx([fakeSubmission], 'Test FieldWorker', '11/03/2026');
     console.log('PPTX Blob generated successfully:', pptxBlob.size, 'bytes');
   } catch (e: any) {
     console.error('Report generation failed:', e);

@@ -69,7 +69,7 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
     setLoadingSubs(false);
   };
 
-  // Get painter name for a report
+  // Get field_worker name for a report
   const [painterNames, setPainterNames] = useState<Record<string, string>>({});
   useEffect(() => {
     const pIds = [...new Set(reports.map((r) => r.allocations?.painter_id).filter(Boolean))];
@@ -115,7 +115,7 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
 
       if (error) throw error;
 
-      // If ZSM: lock all submissions
+      // If Manager: lock all submissions
       if (lockOnApprove) {
         await supabase
           .from('submissions')

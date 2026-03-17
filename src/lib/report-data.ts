@@ -29,7 +29,7 @@ export async function fetchReportData(
   weekStart: string,
   weekEnd: string
 ): Promise<ReportData> {
-  // Get allocation with region + painter
+  // Get allocation with region + field_worker
   const { data: alloc } = await supabase
     .from('allocations')
     .select('id, painter_id, regions(name, project_id, projects(name))')
@@ -59,7 +59,7 @@ export async function fetchReportData(
   return {
     projectName: region?.projects?.name || 'Unknown Project',
     regionName: region?.name || 'Unknown Region',
-    painterName: profile?.full_name || 'Unknown Painter',
+    painterName: profile?.full_name || 'Unknown FieldWorker',
     weekStart,
     weekEnd,
     submissions,

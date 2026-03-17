@@ -234,9 +234,9 @@ const PainterSubmit = () => {
       if (navigator.onLine) syncAllPending();
 
       if (projectId) {
-        navigate(`/painter/projects/${projectId}`);
+        navigate(`/field_worker/projects/${projectId}`);
       } else {
-        navigate('/painter');
+        navigate('/field_worker');
       }
     } catch {
       toast.error('Failed to save submission');
@@ -367,8 +367,8 @@ const PainterSubmit = () => {
               {project.subcounty && <span className="text-xs bg-accent px-2 py-0.5 rounded">{project.subcounty}</span>}
               {project.ward && <span className="text-xs bg-accent px-2 py-0.5 rounded">{project.ward}</span>}
               {project.site_name && <span className="text-xs bg-accent px-2 py-0.5 rounded">{project.site_name}</span>}
-              {project.se_name && <span className="text-xs bg-accent px-2 py-0.5 rounded">SE: {project.se_name}</span>}
-              {project.zsm_name && <span className="text-xs bg-accent px-2 py-0.5 rounded">ZSM: {project.zsm_name}</span>}
+              {project.se_name && <span className="text-xs bg-accent px-2 py-0.5 rounded">Supervisor: {project.se_name}</span>}
+              {project.zsm_name && <span className="text-xs bg-accent px-2 py-0.5 rounded">Manager: {project.zsm_name}</span>}
             </div>
           </div>
         )}

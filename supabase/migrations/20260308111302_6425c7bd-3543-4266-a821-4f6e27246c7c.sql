@@ -1,6 +1,6 @@
 
 -- Role enum
-CREATE TYPE public.app_role AS ENUM ('painter', 'admin', 'se', 'zsm', 'auditor');
+CREATE TYPE public.app_role AS ENUM ('field_worker', 'admin', 'supervisor', 'manager', 'auditor');
 
 -- User roles table (security best practice)
 CREATE TABLE public.user_roles (
@@ -69,7 +69,7 @@ CREATE TABLE public.tenders (
 );
 ALTER TABLE public.tenders ENABLE ROW LEVEL SECURITY;
 
--- Allocations (painter assigned to tender/region)
+-- Allocations (field_worker assigned to tender/region)
 CREATE TABLE public.allocations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tender_id UUID REFERENCES public.tenders(id) NOT NULL,
@@ -82,7 +82,7 @@ CREATE TABLE public.allocations (
 );
 ALTER TABLE public.allocations ENABLE ROW LEVEL SECURITY;
 
--- Submissions (painter photo proof submissions)
+-- Submissions (field_worker photo proof submissions)
 CREATE TABLE public.submissions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   allocation_id UUID REFERENCES public.allocations(id) NOT NULL,
@@ -191,24 +191,24 @@ CREATE POLICY "Admins can manage regions" ON public.regions FOR ALL USING (publi
 CREATE POLICY "Tenders viewable by authenticated" ON public.tenders FOR SELECT TO authenticated USING (true);
 CREATE POLICY "Admins can manage tenders" ON public.tenders FOR ALL USING (public.has_role(auth.uid(), 'admin'));
 
--- allocations: painters see their own, admins/se/zsm see all
-CREATE POLICY "Painters see own allocations" ON public.allocations FOR SELECT USING (auth.uid() = painter_id);
+-- allocations: field_workers see their own, admins/supervisor/manager see all
+CREATE POLICY "FieldWorkers see own allocations" ON public.allocations FOR SELECT USING (auth.uid() = painter_id);
 CREATE POLICY "Admins manage allocations" ON public.allocations FOR ALL USING (public.has_role(auth.uid(), 'admin'));
-CREATE POLICY "SE view allocations" ON public.allocations FOR SELECT USING (public.has_role(auth.uid(), 'se'));
-CREATE POLICY "ZSM view allocations" ON public.allocations FOR SELECT USING (public.has_role(auth.uid(), 'zsm'));
+CREATE POLICY "Supervisor view allocations" ON public.allocations FOR SELECT USING (public.has_role(auth.uid(), 'supervisor'));
+CREATE POLICY "Manager view allocations" ON public.allocations FOR SELECT USING (public.has_role(auth.uid(), 'manager'));
 
--- submissions: painters see/create own, reviewers see all
-CREATE POLICY "Painters see own submissions" ON public.submissions FOR SELECT USING (auth.uid() = painter_id);
-CREATE POLICY "Painters create submissions" ON public.submissions FOR INSERT WITH CHECK (auth.uid() = painter_id);
+-- submissions: field_workers see/create own, reviewers see all
+CREATE POLICY "FieldWorkers see own submissions" ON public.submissions FOR SELECT USING (auth.uid() = painter_id);
+CREATE POLICY "FieldWorkers create submissions" ON public.submissions FOR INSERT WITH CHECK (auth.uid() = painter_id);
 CREATE POLICY "Admins manage submissions" ON public.submissions FOR ALL USING (public.has_role(auth.uid(), 'admin'));
-CREATE POLICY "SE view submissions" ON public.submissions FOR SELECT USING (public.has_role(auth.uid(), 'se'));
-CREATE POLICY "ZSM view submissions" ON public.submissions FOR SELECT USING (public.has_role(auth.uid(), 'zsm'));
+CREATE POLICY "Supervisor view submissions" ON public.submissions FOR SELECT USING (public.has_role(auth.uid(), 'supervisor'));
+CREATE POLICY "Manager view submissions" ON public.submissions FOR SELECT USING (public.has_role(auth.uid(), 'manager'));
 CREATE POLICY "Auditors view submissions" ON public.submissions FOR SELECT USING (public.has_role(auth.uid(), 'auditor'));
 
--- weekly_reports: viewable by admin/se/zsm/auditor
+-- weekly_reports: viewable by admin/supervisor/manager/auditor
 CREATE POLICY "Admin view reports" ON public.weekly_reports FOR SELECT USING (public.has_role(auth.uid(), 'admin'));
-CREATE POLICY "SE view reports" ON public.weekly_reports FOR SELECT USING (public.has_role(auth.uid(), 'se'));
-CREATE POLICY "ZSM view reports" ON public.weekly_reports FOR SELECT USING (public.has_role(auth.uid(), 'zsm'));
+CREATE POLICY "Supervisor view reports" ON public.weekly_reports FOR SELECT USING (public.has_role(auth.uid(), 'supervisor'));
+CREATE POLICY "Manager view reports" ON public.weekly_reports FOR SELECT USING (public.has_role(auth.uid(), 'manager'));
 CREATE POLICY "Auditors view reports" ON public.weekly_reports FOR SELECT USING (public.has_role(auth.uid(), 'auditor'));
 CREATE POLICY "Admins manage reports" ON public.weekly_reports FOR ALL USING (public.has_role(auth.uid(), 'admin'));
 

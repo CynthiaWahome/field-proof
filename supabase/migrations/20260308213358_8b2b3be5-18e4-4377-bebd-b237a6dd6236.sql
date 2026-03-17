@@ -1,4 +1,4 @@
--- 1. Enforce max 3 projects per painter via trigger
+-- 1. Enforce max 3 projects per field_worker via trigger
 CREATE OR REPLACE FUNCTION public.enforce_max_painter_projects()
 RETURNS trigger
 LANGUAGE plpgsql

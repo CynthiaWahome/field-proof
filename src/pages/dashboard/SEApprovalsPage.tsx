@@ -5,7 +5,7 @@ const SEApprovalsPage = () => (
     pendingStatus="pending_se"
     approvedStatus="pending_zsm"
     signatureField="se_signed_photo_url"
-    roleLabel="se"
+    roleLabel="supervisor"
   />
 );
 

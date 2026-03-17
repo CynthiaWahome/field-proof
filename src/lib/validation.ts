@@ -70,8 +70,8 @@ export const projectSchema = z.object({
   subcounty: optionalName('Subcounty', 100),
   ward: optionalName('Ward', 100),
   siteName: optionalName('Site name', 150),
-  seName: optionalName('SE name', 100),
-  zsmName: optionalName('ZSM name', 100),
+  seName: optionalName('Supervisor name', 100),
+  zsmName: optionalName('Manager name', 100),
 });
 
 export const profileSchema = z.object({

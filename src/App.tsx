@@ -14,14 +14,14 @@ import RoleRouter from "@/pages/RoleRouter";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import PainterLayout from "@/layouts/PainterLayout";
 import DashboardLayout from "@/layouts/DashboardLayout";
-import PainterDashboard from "@/pages/painter/PainterDashboard";
-import PainterSubmit from "@/pages/painter/PainterSubmit";
-import PainterReport from "@/pages/painter/PainterReport";
-import PainterProjects from "@/pages/painter/PainterProjects";
-import PainterProjectDetail from "@/pages/painter/PainterProjectDetail";
-import PainterProfile from "@/pages/painter/PainterProfile";
-import PainterBudget from "@/pages/painter/PainterBudget";
-import PainterBudgetOverview from "@/pages/painter/PainterBudgetOverview";
+import PainterDashboard from "@/pages/field_worker/PainterDashboard";
+import PainterSubmit from "@/pages/field_worker/PainterSubmit";
+import PainterReport from "@/pages/field_worker/PainterReport";
+import PainterProjects from "@/pages/field_worker/PainterProjects";
+import PainterProjectDetail from "@/pages/field_worker/PainterProjectDetail";
+import PainterProfile from "@/pages/field_worker/PainterProfile";
+import PainterBudget from "@/pages/field_worker/PainterBudget";
+import PainterBudgetOverview from "@/pages/field_worker/PainterBudgetOverview";
 import ActiveProjectGuard from "@/components/ActiveProjectGuard";
 import AdminDashboard from "@/pages/dashboard/AdminDashboard";
 import PlaceholderPage from "@/pages/dashboard/PlaceholderPage";
@@ -45,9 +45,9 @@ const AppInner = () => {
       <Route path="/" element={<RoleRouter />} />
 
       <Route
-        path="/painter"
+        path="/field_worker"
         element={
-          <ProtectedRoute allowedRoles={['painter']}>
+          <ProtectedRoute allowedRoles={['field_worker']}>
             <PainterLayout />
           </ProtectedRoute>
         }
@@ -65,19 +65,19 @@ const AppInner = () => {
       <Route
         path="/dashboard"
         element={
-          <ProtectedRoute allowedRoles={['admin', 'se', 'zsm']}>
+          <ProtectedRoute allowedRoles={['admin', 'supervisor', 'manager']}>
             <DashboardLayout />
           </ProtectedRoute>
         }
       >
         <Route index element={<AdminDashboard />} />
         <Route path="projects" element={<PlaceholderPage title="Projects" description="Manage client projects and branding campaigns." />} />
-        <Route path="painters" element={<PlaceholderPage title="Painters" description="View and manage registered painters and their allocations." />} />
+        <Route path="field_workers" element={<PlaceholderPage title="FieldWorkers" description="View and manage registered field_workers and their allocations." />} />
         <Route path="submissions" element={<SubmissionsPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="approvals" element={<ApprovalsPage />} />
-        <Route path="approvals/se" element={<SEApprovalsPage />} />
-        <Route path="approvals/zsm" element={<ZSMApprovalsPage />} />
+        <Route path="approvals/supervisor" element={<SEApprovalsPage />} />
+        <Route path="approvals/manager" element={<ZSMApprovalsPage />} />
         <Route path="flags" element={<PlaceholderPage title="Flags" description="Review flagged submissions." />} />
       </Route>
 

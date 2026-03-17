@@ -32,7 +32,7 @@ const ActiveProjectGuard = ({ children }: Props) => {
             You need to create and select a project before you can access this section.
           </p>
         </div>
-        <Button onClick={() => navigate('/painter')}>
+        <Button onClick={() => navigate('/field_worker')}>
           Go to Projects
         </Button>
       </div>

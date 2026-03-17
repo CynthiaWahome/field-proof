@@ -204,9 +204,9 @@ const ReportsPage = () => {
               </select>
             </div>
             <div className="space-y-2">
-              <Label>Painter *</Label>
+              <Label>FieldWorker *</Label>
               <select className={selectClass} value={selectedAllocation} onChange={(e) => setSelectedAllocation(e.target.value)} disabled={!selectedRegion}>
-                <option value="">Select painter…</option>
+                <option value="">Select field_worker…</option>
                 {allocations.map((a: any) => <option key={a.id} value={a.id}>{a.painter_name}</option>)}
               </select>
             </div>
@@ -326,7 +326,7 @@ const ReportsPage = () => {
       {previewData && previewData.submissions.length === 0 && (
         <Card>
           <CardContent className="p-8 text-center text-muted-foreground">
-            No submissions found for this painter in the selected week.
+            No submissions found for this field_worker in the selected week.
           </CardContent>
         </Card>
       )}

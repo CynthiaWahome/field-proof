@@ -1,6 +1,6 @@
 
--- Allow painters to delete their own draft/queued submissions
-CREATE POLICY "Painters delete own draft submissions"
+-- Allow field_workers to delete their own draft/queued submissions
+CREATE POLICY "FieldWorkers delete own draft submissions"
 ON public.submissions
 FOR DELETE
 TO authenticated

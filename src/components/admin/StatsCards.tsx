@@ -1,13 +1,13 @@
 import { Users, ClipboardCheck, FolderOpen, AlertTriangle, Ruler, BarChart3 } from 'lucide-react';
 
 interface Props {
-  stats: { painters: number; submissions: number; projects: number; flags: number; sqFt: number; reports: number };
+  stats: { field_workers: number; submissions: number; projects: number; flags: number; sqFt: number; reports: number };
 }
 
 const StatsCards = ({ stats }: Props) => {
   const cards = [
     { label: 'Projects', value: stats.projects, icon: FolderOpen, color: 'text-primary' },
-    { label: 'Painters', value: stats.painters, icon: Users, color: 'text-primary' },
+    { label: 'FieldWorkers', value: stats.field_workers, icon: Users, color: 'text-primary' },
     { label: 'Submissions', value: stats.submissions, icon: ClipboardCheck, color: 'text-[hsl(var(--success))]' },
     { label: 'Total Sq Ft', value: stats.sqFt.toLocaleString(), icon: Ruler, color: 'text-primary' },
     { label: 'Open Flags', value: stats.flags, icon: AlertTriangle, color: 'text-[hsl(var(--warning))]' },

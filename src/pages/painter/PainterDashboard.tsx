@@ -275,13 +275,13 @@ const PainterDashboard = () => {
                 <Input value={siteName} onChange={(e) => setSiteName(e.target.value)} placeholder="e.g. Junction Mall" className="h-12" />
               </div>
               <div className="space-y-1.5">
-                <Label>SE Name</Label>
+                <Label>Supervisor Name</Label>
                 <Input value={seName} onChange={(e) => setSeName(e.target.value)} placeholder="e.g. Jane Doe" className="h-12" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>ZSM Name</Label>
+                <Label>Manager Name</Label>
                 <Input value={zsmName} onChange={(e) => setZsmName(e.target.value)} placeholder="e.g. John Smith" className="h-12" />
               </div>
             </div>
@@ -315,7 +315,7 @@ const PainterDashboard = () => {
                 {/* Project info — tap to view detail */}
                 <div
                   className="cursor-pointer"
-                  onClick={() => navigate(`/painter/projects/${p.id}`)}
+                  onClick={() => navigate(`/field_worker/projects/${p.id}`)}
                 >
                   <div className="flex items-center gap-2">
                     <p className="font-semibold truncate">{p.name}</p>
@@ -331,8 +331,8 @@ const PainterDashboard = () => {
                     {p.subcounty && <Badge variant="secondary" className="text-[10px]">Subcounty: {p.subcounty}</Badge>}
                     {p.ward && <Badge variant="secondary" className="text-[10px]">Ward: {p.ward}</Badge>}
                     {p.site_name && <Badge variant="secondary" className="text-[10px]">Site: {p.site_name}</Badge>}
-                    {p.se_name && <Badge variant="secondary" className="text-[10px]">SE: {p.se_name}</Badge>}
-                    {p.zsm_name && <Badge variant="secondary" className="text-[10px]">ZSM: {p.zsm_name}</Badge>}
+                    {p.se_name && <Badge variant="secondary" className="text-[10px]">Supervisor: {p.se_name}</Badge>}
+                    {p.zsm_name && <Badge variant="secondary" className="text-[10px]">Manager: {p.zsm_name}</Badge>}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1.5">
                     {p.submission_count} {p.submission_count === 1 ? 'entry' : 'entries'}
@@ -363,7 +363,7 @@ const PainterDashboard = () => {
                     variant="outline"
                     size="sm"
                     className="h-9 flex-1 text-xs"
-                    onClick={() => navigate(`/painter/projects/${p.id}/budget`)}
+                    onClick={() => navigate(`/field_worker/projects/${p.id}/budget`)}
                   >
                     <Wallet className="w-4 h-4 mr-1.5" />
                     Budget

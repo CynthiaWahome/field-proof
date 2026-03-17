@@ -195,14 +195,14 @@ const PainterReport = () => {
     setRefreshKey((prev) => prev + 1);
   }, []);
 
-  // Fetch painter profile + area from active project
+  // Fetch field_worker profile + area from active project
   useEffect(() => {
     if (!user) return;
     Promise.all([
       supabase.from('profiles').select('full_name').eq('user_id', user.id).maybeSingle(),
       supabase.from('painter_projects').select('*').eq('painter_id', user.id),
     ]).then(([profileRes, projectRes]) => {
-      setPainterName(profileRes.data?.full_name || user.email || 'Painter');
+      setPainterName(profileRes.data?.full_name || user.email || 'FieldWorker');
       const proj = (projectRes.data || []).find((p: any) => p.is_active === true) as any;
       const area = proj?.county || '';
       setPainterArea(area);
@@ -363,7 +363,7 @@ const PainterReport = () => {
     doc.setFontSize(16);
     doc.text('DAILY BRANDING REPORT', margin, y);
     y += 8;
-    // Row 2: Painter name (left) | Date (right)
+    // Row 2: FieldWorker name (left) | Date (right)
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.text(painterName, margin, y);
@@ -516,7 +516,7 @@ const PainterReport = () => {
     doc.setFontSize(16);
     doc.text('WEEKLY BRANDING REPORT', margin, y);
     y += 8;
-    // Row 2: Painter name (left) | Date range (right)
+    // Row 2: FieldWorker name (left) | Date range (right)
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.text(painterName, margin, y);
@@ -559,7 +559,7 @@ const PainterReport = () => {
     const footerText = `Generated on ${now.toLocaleDateString('en-GB')}, ${now.toLocaleTimeString('en-GB')} via FieldProof`;
     const finalY = (doc as any).lastAutoTable?.finalY || 100;
 
-    // SE / ZSM Signature block
+    // Supervisor / Manager Signature block
     let sigY = finalY + 16;
     const pageH = doc.internal.pageSize.getHeight();
     // Need ~55mm for signature block — add page if needed
@@ -572,7 +572,7 @@ const PainterReport = () => {
     const leftX = margin;
     const rightX = margin + colW + 4;
 
-    // SE column
+    // Supervisor column
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(0);
@@ -591,7 +591,7 @@ const PainterReport = () => {
     doc.setLineDashPattern([], 0);
     doc.text('Date: ____________________', leftX, sigY + 45);
 
-    // ZSM column
+    // Manager column
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.text('Zonal Sales Manager', rightX, sigY);
@@ -1085,7 +1085,7 @@ const PainterReport = () => {
               <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
                 <Card>
                   <CardContent className="p-3 text-sm space-y-1">
-                    <p><span className="font-semibold">Painter:</span> {painterName}</p>
+                    <p><span className="font-semibold">FieldWorker:</span> {painterName}</p>
                     <p><span className="font-semibold">Range:</span> {rangeLabel}</p>
                     {tab === 'daily' && <p><span className="font-semibold">Area:</span> {areaInput || painterArea || 'N/A'}</p>}
                     <p><span className="font-semibold">Outlets:</span> {submissions.length}</p>
@@ -1132,7 +1132,7 @@ const PainterReport = () => {
                   <p className="text-sm text-muted-foreground text-center">+ {submissions.length - 6} more outlet(s) in this report</p>
                 )}
 
-                {/* SE / ZSM Signature Preview — Weekly only */}
+                {/* Supervisor / Manager Signature Preview — Weekly only */}
                 {tab === 'weekly' && (
                   <Card className="border-dashed">
                     <CardContent className="p-4">

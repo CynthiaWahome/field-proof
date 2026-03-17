@@ -39,13 +39,13 @@ CREATE TRIGGER trg_guard_submission_status
   BEFORE UPDATE ON public.submissions
   FOR EACH ROW EXECUTE FUNCTION public.guard_submission_status();
 
--- Painter project validation
+-- FieldWorker project validation
 DROP TRIGGER IF EXISTS trg_validate_painter_project ON public.painter_projects;
 CREATE TRIGGER trg_validate_painter_project
   BEFORE INSERT OR UPDATE ON public.painter_projects
   FOR EACH ROW EXECUTE FUNCTION public.validate_painter_project_fields();
 
--- Enforce max 3 painter projects
+-- Enforce max 3 field_worker projects
 DROP TRIGGER IF EXISTS trg_enforce_max_projects ON public.painter_projects;
 CREATE TRIGGER trg_enforce_max_projects
   BEFORE INSERT ON public.painter_projects

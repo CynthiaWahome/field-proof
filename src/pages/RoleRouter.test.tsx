@@ -16,7 +16,7 @@ describe('RoleRouter', () => {
         <Routes>
           <Route path="/" element={<RoleRouter />} />
           <Route path="/login" element={<div>Login Page</div>} />
-          <Route path="/painter" element={<div>Painter Page</div>} />
+          <Route path="/field_worker" element={<div>FieldWorker Page</div>} />
           <Route path="/dashboard" element={<div>Dashboard Page</div>} />
         </Routes>
       </MemoryRouter>
@@ -34,10 +34,10 @@ describe('RoleRouter', () => {
     expect(await screen.findByText('Login Page')).toBeInTheDocument();
   });
 
-  it('redirects painters to painter workspace', async () => {
-    mockUseAuth.mockReturnValue({ loading: false, session: { user: { id: 'u1' } }, role: 'painter' });
+  it('redirects field_workers to field_worker workspace', async () => {
+    mockUseAuth.mockReturnValue({ loading: false, session: { user: { id: 'u1' } }, role: 'field_worker' });
     renderWithRoutes();
-    expect(await screen.findByText('Painter Page')).toBeInTheDocument();
+    expect(await screen.findByText('FieldWorker Page')).toBeInTheDocument();
   });
 
   it('redirects office roles to dashboard', async () => {
@@ -46,9 +46,9 @@ describe('RoleRouter', () => {
     expect(await screen.findByText('Dashboard Page')).toBeInTheDocument();
   });
 
-  it('defaults users with no role to painter workspace for MVP', async () => {
+  it('defaults users with no role to field_worker workspace for MVP', async () => {
     mockUseAuth.mockReturnValue({ loading: false, session: { user: { id: 'u1' } }, role: null });
     renderWithRoutes();
-    expect(await screen.findByText('Painter Page')).toBeInTheDocument();
+    expect(await screen.findByText('FieldWorker Page')).toBeInTheDocument();
   });
 });

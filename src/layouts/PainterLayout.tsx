@@ -15,7 +15,7 @@ const PainterLayout = () => {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [initials, setInitials] = useState('');
 
-  const isHome = location.pathname === '/painter';
+  const isHome = location.pathname === '/field_worker';
 
   useEffect(() => {
     if (!user) return;
@@ -57,7 +57,7 @@ const PainterLayout = () => {
             )}
             <div
               className="flex items-center gap-2.5 cursor-pointer"
-              onClick={() => navigate('/painter/profile')}
+              onClick={() => navigate('/field_worker/profile')}
             >
               <Avatar className="w-11 h-11 border-2 border-primary/30">
                 <AvatarImage src={avatarUrl || undefined} className="object-cover" />

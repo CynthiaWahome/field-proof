@@ -12,7 +12,7 @@ CREATE TABLE public.budget_entries (
 
 ALTER TABLE public.budget_entries ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Painters manage own budget entries"
+CREATE POLICY "FieldWorkers manage own budget entries"
   ON public.budget_entries
   FOR ALL
   TO authenticated

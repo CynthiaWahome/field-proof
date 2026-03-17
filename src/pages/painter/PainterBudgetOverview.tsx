@@ -142,7 +142,7 @@ const PainterBudgetOverview = () => {
             <Card
               key={p.id}
               className="cursor-pointer hover:bg-muted/50 transition-colors"
-              onClick={() => navigate(`/painter/projects/${p.id}/budget`)}
+              onClick={() => navigate(`/field_worker/projects/${p.id}/budget`)}
             >
               <CardContent className="p-4">
                 <div className="flex items-center justify-between gap-2">

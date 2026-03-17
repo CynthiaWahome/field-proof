@@ -18,14 +18,14 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard, roles: ['admin', 'se', 'zsm'] },
+  { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard, roles: ['admin', 'supervisor', 'manager'] },
   { title: 'Projects', url: '/dashboard/projects', icon: FolderOpen, roles: ['admin'] },
-  { title: 'Painters', url: '/dashboard/painters', icon: Users, roles: ['admin', 'se', 'zsm'] },
-  { title: 'Submissions', url: '/dashboard/submissions', icon: ClipboardCheck, roles: ['admin', 'se', 'zsm'] },
-  { title: 'Reports', url: '/dashboard/reports', icon: BarChart3, roles: ['admin', 'se', 'zsm'] },
-  { title: 'SE Approvals', url: '/dashboard/approvals/se', icon: FileText, roles: ['se'] },
-  { title: 'ZSM Approvals', url: '/dashboard/approvals/zsm', icon: FileText, roles: ['zsm'] },
-  { title: 'Flags', url: '/dashboard/flags', icon: AlertTriangle, roles: ['admin', 'se'] },
+  { title: 'FieldWorkers', url: '/dashboard/field_workers', icon: Users, roles: ['admin', 'supervisor', 'manager'] },
+  { title: 'Submissions', url: '/dashboard/submissions', icon: ClipboardCheck, roles: ['admin', 'supervisor', 'manager'] },
+  { title: 'Reports', url: '/dashboard/reports', icon: BarChart3, roles: ['admin', 'supervisor', 'manager'] },
+  { title: 'Supervisor Approvals', url: '/dashboard/approvals/supervisor', icon: FileText, roles: ['supervisor'] },
+  { title: 'Manager Approvals', url: '/dashboard/approvals/manager', icon: FileText, roles: ['manager'] },
+  { title: 'Flags', url: '/dashboard/flags', icon: AlertTriangle, roles: ['admin', 'supervisor'] },
 ];
 
 const AppSidebar = () => {

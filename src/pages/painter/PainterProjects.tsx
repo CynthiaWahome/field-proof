@@ -21,7 +21,7 @@ import {
   PainterProject,
   emptyForm,
   ProjectForm,
-} from '@/hooks/use-painter-projects';
+} from '@/hooks/use-field_worker-projects';
 
 const PainterProjects = () => {
   const navigate = useNavigate();
@@ -133,11 +133,11 @@ const PainterProjects = () => {
                 <Input value={form.siteName} onChange={(e) => setField('siteName', e.target.value)} placeholder="e.g. Junction Mall" className="h-12" maxLength={150} />
               </div>
               <div className="space-y-1.5">
-                <Label>SE Name</Label>
+                <Label>Supervisor Name</Label>
                 <Input value={form.seName} onChange={(e) => setField('seName', e.target.value)} placeholder="e.g. Jane Doe" className="h-12" maxLength={100} />
               </div>
               <div className="space-y-1.5">
-                <Label>ZSM Name</Label>
+                <Label>Manager Name</Label>
                 <Input value={form.zsmName} onChange={(e) => setField('zsmName', e.target.value)} placeholder="e.g. John Smith" className="h-12" maxLength={100} />
               </div>
             </div>
@@ -167,14 +167,14 @@ const PainterProjects = () => {
           <Card key={p.id} className={p.is_active ? 'border-primary/50' : ''}>
             <CardContent className="p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1 cursor-pointer" onClick={() => navigate(`/painter/projects/${p.id}`)}>
+                <div className="min-w-0 flex-1 cursor-pointer" onClick={() => navigate(`/field_worker/projects/${p.id}`)}>
                   <p className="font-semibold truncate">{p.name}</p>
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {p.county && <Badge variant="secondary" className="text-[10px]">County: {p.county}</Badge>}
                     {p.ward && <Badge variant="secondary" className="text-[10px]">Ward: {p.ward}</Badge>}
                     {p.site_name && <Badge variant="secondary" className="text-[10px]">Site: {p.site_name}</Badge>}
-                    {p.se_name && <Badge variant="secondary" className="text-[10px]">SE: {p.se_name}</Badge>}
-                    {p.zsm_name && <Badge variant="secondary" className="text-[10px]">ZSM: {p.zsm_name}</Badge>}
+                    {p.se_name && <Badge variant="secondary" className="text-[10px]">Supervisor: {p.se_name}</Badge>}
+                    {p.zsm_name && <Badge variant="secondary" className="text-[10px]">Manager: {p.zsm_name}</Badge>}
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">Created {new Date(p.created_at).toLocaleDateString()}</p>
                 </div>
@@ -190,7 +190,7 @@ const PainterProjects = () => {
                 <Button variant="outline" size="sm" className="h-9 flex-1 text-xs" onClick={() => openEdit(p)}>
                   <Pencil className="w-4 h-4 mr-1.5" />Edit
                 </Button>
-                <Button variant="outline" size="sm" className="h-9 flex-1 text-xs" onClick={() => navigate(`/painter/projects/${p.id}/budget`)}>
+                <Button variant="outline" size="sm" className="h-9 flex-1 text-xs" onClick={() => navigate(`/field_worker/projects/${p.id}/budget`)}>
                   <Wallet className="w-4 h-4 mr-1.5" />Budget
                 </Button>
                 <Button variant="outline" size="sm" className="h-9 text-xs text-destructive hover:text-destructive" onClick={() => setDeleteTarget(p)}>

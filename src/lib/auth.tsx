@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 
-export type AppRole = 'painter' | 'admin' | 'se' | 'zsm' | 'auditor';
+export type AppRole = 'field_worker' | 'admin' | 'supervisor' | 'manager' | 'auditor';
 
 interface AuthContextType {
   session: Session | null;
@@ -39,8 +39,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return null;
       }
       if (!data || data.length === 0) return null;
-      // Priority: admin > zsm > se > auditor > painter
-      const priority: AppRole[] = ['admin', 'zsm', 'se', 'auditor', 'painter'];
+      // Priority: admin > manager > supervisor > auditor > field_worker
+      const priority: AppRole[] = ['admin', 'manager', 'supervisor', 'auditor', 'field_worker'];
       const roles = data.map((d) => d.role as AppRole);
       return priority.find((r) => roles.includes(r)) || roles[0];
     } catch (err) {

@@ -10,7 +10,7 @@ vi.mock('@/lib/auth', () => ({
 }));
 
 describe('ProtectedRoute', () => {
-  const renderProtected = (allowedRoles?: Array<'painter' | 'admin' | 'se' | 'zsm' | 'auditor'>) =>
+  const renderProtected = (allowedRoles?: Array<'field_worker' | 'admin' | 'supervisor' | 'manager' | 'auditor'>) =>
     render(
       <MemoryRouter initialEntries={['/secure']}>
         <Routes>
@@ -41,7 +41,7 @@ describe('ProtectedRoute', () => {
   });
 
   it('redirects to home when role is not allowed', async () => {
-    mockUseAuth.mockReturnValue({ loading: false, session: { user: { id: 'u1' } }, role: 'painter' });
+    mockUseAuth.mockReturnValue({ loading: false, session: { user: { id: 'u1' } }, role: 'field_worker' });
     renderProtected(['admin']);
     expect(await screen.findByText('Home Page')).toBeInTheDocument();
   });

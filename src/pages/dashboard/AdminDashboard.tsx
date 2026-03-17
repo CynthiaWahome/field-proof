@@ -8,19 +8,19 @@ import StatsCardsSkeleton from '@/components/admin/StatsCardsSkeleton';
 
 const AdminDashboard = () => {
   const { user } = useAuth();
-  const [stats, setStats] = useState<{ painters: number; submissions: number; projects: number; flags: number; sqFt: number; reports: number } | null>(null);
+  const [stats, setStats] = useState<{ field_workers: number; submissions: number; projects: number; flags: number; sqFt: number; reports: number } | null>(null);
 
   useEffect(() => {
     Promise.all([
-      supabase.from('user_roles').select('id', { count: 'exact', head: true }).eq('role', 'painter'),
+      supabase.from('user_roles').select('id', { count: 'exact', head: true }).eq('role', 'field_worker'),
       supabase.from('submissions').select('sq_feet'),
       supabase.from('projects').select('id', { count: 'exact', head: true }),
       supabase.from('report_flags').select('id', { count: 'exact', head: true }).is('resolved_at', null),
       supabase.from('weekly_reports').select('id', { count: 'exact', head: true }),
-    ]).then(([painters, submissions, projects, flags, reports]) => {
+    ]).then(([field_workers, submissions, projects, flags, reports]) => {
       const totalSqFt = Math.round(submissions.data?.reduce((sum, s) => sum + Number(s.sq_feet || 0), 0) || 0);
       setStats({
-        painters: painters.count || 0,
+        field_workers: field_workers.count || 0,
         submissions: submissions.data?.length || 0,
         projects: projects.count || 0,
         flags: flags.count || 0,

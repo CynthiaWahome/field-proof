@@ -281,12 +281,12 @@ const PainterProjectDetail = () => {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label htmlFor="edit-se" className="text-xs">SE Name</Label>
-                  <Input id="edit-se" value={editForm.se_name} onChange={(e) => setEditForm(f => ({ ...f, se_name: e.target.value }))} />
+                  <Label htmlFor="edit-supervisor" className="text-xs">Supervisor Name</Label>
+                  <Input id="edit-supervisor" value={editForm.se_name} onChange={(e) => setEditForm(f => ({ ...f, se_name: e.target.value }))} />
                 </div>
                 <div>
-                  <Label htmlFor="edit-zsm" className="text-xs">ZSM Name</Label>
-                  <Input id="edit-zsm" value={editForm.zsm_name} onChange={(e) => setEditForm(f => ({ ...f, zsm_name: e.target.value }))} />
+                  <Label htmlFor="edit-manager" className="text-xs">Manager Name</Label>
+                  <Input id="edit-manager" value={editForm.zsm_name} onChange={(e) => setEditForm(f => ({ ...f, zsm_name: e.target.value }))} />
                 </div>
               </div>
               <div className="flex gap-2 pt-1">
@@ -320,8 +320,8 @@ const PainterProjectDetail = () => {
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5 mt-2">
-                {project.se_name && <Badge variant="secondary" className="text-[10px]">SE: {project.se_name}</Badge>}
-                {project.zsm_name && <Badge variant="secondary" className="text-[10px]">ZSM: {project.zsm_name}</Badge>}
+                {project.se_name && <Badge variant="secondary" className="text-[10px]">Supervisor: {project.se_name}</Badge>}
+                {project.zsm_name && <Badge variant="secondary" className="text-[10px]">Manager: {project.zsm_name}</Badge>}
               </div>
             </>
           )}

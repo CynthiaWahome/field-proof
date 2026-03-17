@@ -5,11 +5,11 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 
 const baseNavItems = [
-  { to: '/painter', icon: Home, label: 'Projects' },
+  { to: '/field_worker', icon: Home, label: 'Projects' },
   { to: 'DYNAMIC_SUBMIT', icon: PlusSquare, label: 'New Entry' },
-  { to: '/painter/report', icon: FileText, label: 'Report' },
-  { to: '/painter/budget', icon: Calculator, label: 'Budget' },
-  { to: '/painter/profile', icon: User, label: 'Profile' },
+  { to: '/field_worker/report', icon: FileText, label: 'Report' },
+  { to: '/field_worker/budget', icon: Calculator, label: 'Budget' },
+  { to: '/field_worker/profile', icon: User, label: 'Profile' },
 ];
 
 const BottomNav = () => {
@@ -37,12 +37,12 @@ const BottomNav = () => {
         {baseNavItems.map((item) => {
           let targetPath = item.to;
           if (item.to === 'DYNAMIC_SUBMIT') {
-            targetPath = activeProjectId ? `/painter/projects/${activeProjectId}/submit` : '/painter';
+            targetPath = activeProjectId ? `/field_worker/projects/${activeProjectId}/submit` : '/field_worker';
           }
 
-          const isActive = targetPath === '/painter'
-            ? location.pathname === '/painter'
-            : location.pathname.startsWith(targetPath) && targetPath !== '/painter';
+          const isActive = targetPath === '/field_worker'
+            ? location.pathname === '/field_worker'
+            : location.pathname.startsWith(targetPath) && targetPath !== '/field_worker';
 
           return (
             <NavLink

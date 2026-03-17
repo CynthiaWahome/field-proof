@@ -15,7 +15,7 @@ interface PainterRow {
 }
 
 const PainterActivityTable = () => {
-  const [painters, setPainters] = useState<PainterRow[]>([]);
+  const [field_workers, setPainters] = useState<PainterRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -24,11 +24,11 @@ const PainterActivityTable = () => {
 
   const fetchPainterActivity = async () => {
     try {
-      // Get all painters
+      // Get all field_workers
       const { data: roles } = await supabase
         .from('user_roles')
         .select('user_id')
-        .eq('role', 'painter');
+        .eq('role', 'field_worker');
 
       if (!roles?.length) { setLoading(false); return; }
 
@@ -109,7 +109,7 @@ const PainterActivityTable = () => {
   if (loading) {
     return (
       <div className="bg-card rounded-xl border p-6">
-        <h2 className="text-lg font-semibold mb-4">Painter Activity</h2>
+        <h2 className="text-lg font-semibold mb-4">FieldWorker Activity</h2>
         <div className="flex items-center justify-center py-8">
           <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
         </div>
@@ -120,11 +120,11 @@ const PainterActivityTable = () => {
   return (
     <div className="bg-card rounded-xl border">
       <div className="p-4 border-b">
-        <h2 className="text-lg font-semibold">Painter Activity</h2>
-        <p className="text-sm text-muted-foreground">{painters.length} painters registered</p>
+        <h2 className="text-lg font-semibold">FieldWorker Activity</h2>
+        <p className="text-sm text-muted-foreground">{field_workers.length} field_workers registered</p>
       </div>
-      {painters.length === 0 ? (
-        <p className="text-muted-foreground text-center py-8">No painters found</p>
+      {field_workers.length === 0 ? (
+        <p className="text-muted-foreground text-center py-8">No field_workers found</p>
       ) : (
         <div className="overflow-x-auto">
           <Table>
@@ -139,7 +139,7 @@ const PainterActivityTable = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {painters.map((p) => (
+              {field_workers.map((p) => (
                 <TableRow key={p.userId}>
                   <TableCell className="font-medium">{p.name}</TableCell>
                   <TableCell className="text-muted-foreground">{p.region}</TableCell>

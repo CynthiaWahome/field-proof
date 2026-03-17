@@ -1,4 +1,4 @@
--- Delete a painter project and all linked submissions in one secure operation
+-- Delete a field_worker project and all linked submissions in one secure operation
 CREATE OR REPLACE FUNCTION public.delete_project_with_submissions(_project_id uuid)
 RETURNS void
 LANGUAGE plpgsql

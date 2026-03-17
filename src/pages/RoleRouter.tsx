@@ -22,16 +22,16 @@ const RoleRouter = () => {
     return <Navigate to="/login" replace />;
   }
 
-  // MVP: default authenticated users to painter flow
-  if (!role || role === 'painter') {
-    return <Navigate to="/painter" replace />;
+  // MVP: default authenticated users to field_worker flow
+  if (!role || role === 'field_worker') {
+    return <Navigate to="/field_worker" replace />;
   }
 
-  if (role === 'admin' || role === 'se' || role === 'zsm' || role === 'auditor') {
+  if (role === 'admin' || role === 'supervisor' || role === 'manager' || role === 'auditor') {
     return <Navigate to="/dashboard" replace />;
   }
 
-  return <Navigate to="/painter" replace />;
+  return <Navigate to="/field_worker" replace />;
 };
 
 export default RoleRouter;

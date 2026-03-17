@@ -37,15 +37,15 @@ BEGIN
   END IF;
   NEW.site_name := NULLIF(trim(COALESCE(NEW.site_name, '')), '');
 
-  -- SE name optional, max 100
+  -- Supervisor name optional, max 100
   IF NEW.se_name IS NOT NULL AND length(trim(NEW.se_name)) > 100 THEN
-    RAISE EXCEPTION 'SE name must be under 100 characters.';
+    RAISE EXCEPTION 'Supervisor name must be under 100 characters.';
   END IF;
   NEW.se_name := NULLIF(trim(COALESCE(NEW.se_name, '')), '');
 
-  -- ZSM name optional, max 100
+  -- Manager name optional, max 100
   IF NEW.zsm_name IS NOT NULL AND length(trim(NEW.zsm_name)) > 100 THEN
-    RAISE EXCEPTION 'ZSM name must be under 100 characters.';
+    RAISE EXCEPTION 'Manager name must be under 100 characters.';
   END IF;
   NEW.zsm_name := NULLIF(trim(COALESCE(NEW.zsm_name, '')), '');
 

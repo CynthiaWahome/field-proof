@@ -56,7 +56,7 @@ const FraudAlertsPanel = () => {
       return;
     }
 
-    // Enrich with submission + painter info
+    // Enrich with submission + field_worker info
     const subIds = [...new Set(data.map((f) => f.submission_id))];
     const { data: subs } = await supabase
       .from('submissions')
@@ -223,7 +223,7 @@ const FraudAlertsPanel = () => {
           <div className="space-y-3">
             <div className="bg-muted rounded-lg p-3 text-sm">
               <p><span className="font-medium">Shop:</span> {resolveDialog?.shop_name}</p>
-              <p><span className="font-medium">Painter:</span> {resolveDialog?.painter_name}</p>
+              <p><span className="font-medium">FieldWorker:</span> {resolveDialog?.painter_name}</p>
               <p><span className="font-medium">Reason:</span> {resolveDialog?.reason}</p>
             </div>
             <div className="space-y-1">

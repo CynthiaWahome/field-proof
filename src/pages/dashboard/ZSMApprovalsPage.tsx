@@ -5,7 +5,7 @@ const ZSMApprovalsPage = () => (
     pendingStatus="pending_zsm"
     approvedStatus="locked"
     signatureField="zsm_signed_photo_url"
-    roleLabel="zsm"
+    roleLabel="manager"
     lockOnApprove
   />
 );

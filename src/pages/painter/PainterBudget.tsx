@@ -247,7 +247,7 @@ const PainterBudget = () => {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate('/painter/budget')}>
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate('/field_worker/budget')}>
           <ArrowLeft className="w-4 h-4" />
         </Button>
         <h1 className="text-xl font-bold truncate">Budget tracker for {project.name}</h1>

@@ -12,7 +12,7 @@ const ApprovalsPage = () => {
   const [reports, setReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const pendingStatus = role === 'se' ? 'pending_se' : 'pending_zsm';
+  const pendingStatus = role === 'supervisor' ? 'pending_se' : 'pending_zsm';
 
   const fetchReports = async () => {
     const { data } = await supabase
@@ -27,7 +27,7 @@ const ApprovalsPage = () => {
   useEffect(() => { fetchReports(); }, [role]);
 
   const handleApprove = async (reportId: string) => {
-    const nextStatus = role === 'se' ? 'pending_zsm' : 'approved';
+    const nextStatus = role === 'supervisor' ? 'pending_zsm' : 'approved';
     const { error } = await supabase
       .from('weekly_reports')
       .update({ status: nextStatus })
