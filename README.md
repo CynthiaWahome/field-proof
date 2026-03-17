@@ -49,6 +49,13 @@ npm run dev
 
 ---
 
+## 🏗️ Build Commands
+
+- `npm run build`: Standard production build with minification and optimization.
+- `npm run build:dev`: A development-mode build used for debugging the production output or running in local staging environments.
+
+---
+
 ## 🛠️ Tech Stack
 
 - **Backend-as-a-Service:** Supabase (Auth, PostgreSQL, Storage, Edge Functions)

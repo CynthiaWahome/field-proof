@@ -1,7 +1,8 @@
 {
-  "name": "vite_react_shadcn_ts",
+  "name": "field-proof",
   "private": true,
-  "version": "0.0.0",
+  "author": "Cynthia Wahome",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
