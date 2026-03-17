@@ -24,7 +24,7 @@ Unlike traditional Field Service Management (FSM) tools that focus on scheduling
 ### 1. Install Dependencies
 ```bash
 git clone git@github.com:CynthiaWahome/field-proof.git && cd field-proof
-bun install
+npm install
 ```
 
 ### 2. Environment Setup
@@ -44,7 +44,7 @@ supabase db push
 
 ### 4. Launch
 ```bash
-bun run dev
+npm run dev
 ```
 
 ---
@@ -83,5 +83,5 @@ bun run dev
 
 ## 🧪 Testing
 ```bash
-bun run test
+npm run test
 ```
