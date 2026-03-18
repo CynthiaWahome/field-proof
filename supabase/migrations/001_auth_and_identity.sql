@@ -47,4 +47,5 @@ CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXEC
 -- 5. POLICIES
 CREATE POLICY "Profiles read access" ON public.profiles FOR SELECT TO authenticated USING (true);
 CREATE POLICY "Profiles self update" ON public.profiles FOR UPDATE USING (auth.uid() = user_id);
-CREATE POLICY "Roles read access" ON public.user_roles FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Users can read own roles" ON public.user_roles FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Admins manage roles" ON public.user_roles FOR ALL TO authenticated USING (public.has_role(auth.uid(), 'admin'));
