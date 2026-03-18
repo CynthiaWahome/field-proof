@@ -12,16 +12,16 @@ import ForgotPassword from "@/pages/ForgotPassword";
 import ResetPassword from "@/pages/ResetPassword";
 import RoleRouter from "@/pages/RoleRouter";
 import ProtectedRoute from "@/components/ProtectedRoute";
-import PainterLayout from "@/layouts/PainterLayout";
+import FieldWorkerLayout from "@/layouts/FieldWorkerLayout";
 import DashboardLayout from "@/layouts/DashboardLayout";
-import PainterDashboard from "@/pages/field_worker/PainterDashboard";
-import PainterSubmit from "@/pages/field_worker/PainterSubmit";
-import PainterReport from "@/pages/field_worker/PainterReport";
-import PainterProjects from "@/pages/field_worker/PainterProjects";
-import PainterProjectDetail from "@/pages/field_worker/PainterProjectDetail";
-import PainterProfile from "@/pages/field_worker/PainterProfile";
-import PainterBudget from "@/pages/field_worker/PainterBudget";
-import PainterBudgetOverview from "@/pages/field_worker/PainterBudgetOverview";
+import FieldWorkerDashboard from "@/pages/field_worker/FieldWorkerDashboard";
+import FieldWorkerSubmit from "@/pages/field_worker/FieldWorkerSubmit";
+import FieldWorkerReport from "@/pages/field_worker/FieldWorkerReport";
+import FieldWorkerProjects from "@/pages/field_worker/FieldWorkerProjects";
+import FieldWorkerProjectDetail from "@/pages/field_worker/FieldWorkerProjectDetail";
+import FieldWorkerProfile from "@/pages/field_worker/FieldWorkerProfile";
+import FieldWorkerBudget from "@/pages/field_worker/FieldWorkerBudget";
+import FieldWorkerBudgetOverview from "@/pages/field_worker/FieldWorkerBudgetOverview";
 import ActiveProjectGuard from "@/components/ActiveProjectGuard";
 import AdminDashboard from "@/pages/dashboard/AdminDashboard";
 import PlaceholderPage from "@/pages/dashboard/PlaceholderPage";
@@ -48,18 +48,18 @@ const AppInner = () => {
         path="/field_worker"
         element={
           <ProtectedRoute allowedRoles={['field_worker']}>
-            <PainterLayout />
+            <FieldWorkerLayout />
           </ProtectedRoute>
         }
       >
-        <Route index element={<PainterDashboard />} />
-        <Route path="projects" element={<PainterProjects />} />
-        <Route path="projects/:projectId" element={<PainterProjectDetail />} />
-        <Route path="projects/:projectId/submit" element={<PainterSubmit />} />
-        <Route path="projects/:projectId/budget" element={<PainterBudget />} />
-        <Route path="budget" element={<ActiveProjectGuard><PainterBudgetOverview /></ActiveProjectGuard>} />
-        <Route path="profile" element={<PainterProfile />} />
-        <Route path="report" element={<ActiveProjectGuard><PainterReport /></ActiveProjectGuard>} />
+        <Route index element={<FieldWorkerDashboard />} />
+        <Route path="projects" element={<FieldWorkerProjects />} />
+        <Route path="projects/:projectId" element={<FieldWorkerProjectDetail />} />
+        <Route path="projects/:projectId/submit" element={<FieldWorkerSubmit />} />
+        <Route path="projects/:projectId/budget" element={<FieldWorkerBudget />} />
+        <Route path="budget" element={<ActiveProjectGuard><FieldWorkerBudgetOverview /></ActiveProjectGuard>} />
+        <Route path="profile" element={<FieldWorkerProfile />} />
+        <Route path="report" element={<ActiveProjectGuard><FieldWorkerReport /></ActiveProjectGuard>} />
       </Route>
 
       <Route

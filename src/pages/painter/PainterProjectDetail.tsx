@@ -71,7 +71,7 @@ function endOfDay(d: Date) {
   return r;
 }
 
-const PainterProjectDetail = () => {
+const FieldWorkerProjectDetail = () => {
   const { projectId } = useParams<{ projectId: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -490,4 +490,4 @@ const PainterProjectDetail = () => {
   );
 };
 
-export default PainterProjectDetail;
+export default FieldWorkerProjectDetail;

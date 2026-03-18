@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
 
-const PainterLayout = () => {
+const FieldWorkerLayout = () => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -84,4 +84,4 @@ const PainterLayout = () => {
   );
 };
 
-export default PainterLayout;
+export default FieldWorkerLayout;

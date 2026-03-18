@@ -16,7 +16,7 @@ interface ProjectBudgetSummary {
   expense: number;
 }
 
-const PainterBudgetOverview = () => {
+const FieldWorkerBudgetOverview = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [projects, setProjects] = useState<ProjectBudgetSummary[]>([]);
@@ -185,4 +185,4 @@ const PainterBudgetOverview = () => {
   );
 };
 
-export default PainterBudgetOverview;
+export default FieldWorkerBudgetOverview;

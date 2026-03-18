@@ -16,19 +16,19 @@ import {
 import { FolderPlus, Loader2, Check, Pencil, Trash2, Power, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  usePainterProjects,
+  useFieldWorkerProjects,
   MAX_PROJECTS,
   PainterProject,
   emptyForm,
   ProjectForm,
 } from '@/hooks/use-field_worker-projects';
 
-const PainterProjects = () => {
+const FieldWorkerProjects = () => {
   const navigate = useNavigate();
   const {
     projects, loading, saving, deleting, formErrors, setFormErrors,
     loadProjects, saveProject, deleteProject, toggleActive,
-  } = usePainterProjects();
+  } = useFieldWorkerProjects();
 
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<ProjectForm>(emptyForm);
@@ -227,4 +227,4 @@ const PainterProjects = () => {
   );
 };
 
-export default PainterProjects;
+export default FieldWorkerProjects;

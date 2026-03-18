@@ -1,0 +1,222 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/lib/auth';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Loader2, Camera, Save } from 'lucide-react';
+import { toast } from 'sonner';
+import { profileSchema, getFieldErrors, validatePhoto } from '@/lib/validation';
+
+const FieldWorkerProfile = () => {
+  const { user } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!user) return;
+    setEmail(user.email || '');
+
+    const load = async () => {
+      const { data } = await supabase
+        .from('profiles')
+        .select('full_name, phone, avatar_url')
+        .eq('user_id', user.id)
+        .single();
+
+      if (data) {
+        setFullName(data.full_name || '');
+        setPhone(data.phone || '');
+        setAvatarUrl(data.avatar_url);
+      }
+      setLoading(false);
+    };
+    load();
+  }, [user]);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+
+    const photoError = validatePhoto(file);
+    if (photoError) {
+      toast.error(photoError);
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Photo must be under 2MB');
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const ext = file.name.split('.').pop();
+      const path = `${user.id}/avatars/${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('photos')
+        .upload(path, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from('photos')
+        .getPublicUrl(path);
+
+      const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({ avatar_url: publicUrl })
+        .eq('user_id', user.id);
+
+      if (updateError) throw updateError;
+
+      setAvatarUrl(publicUrl);
+      toast.success('Photo updated!');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to upload photo');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!user) return;
+
+    const result = profileSchema.safeParse({ fullName, phone });
+    if (!result.success) {
+      setFormErrors(getFieldErrors(result));
+      toast.error('Please fix validation errors');
+      return;
+    }
+    setFormErrors({});
+
+    setSaving(true);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          full_name: result.data.fullName,
+          phone: result.data.phone || null,
+        })
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+      toast.success('Profile saved!');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to save');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const initials = fullName
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">Profile</h1>
+
+      <Card>
+        <CardContent className="p-6 space-y-6">
+          {/* Avatar */}
+          <div className="flex flex-col items-center gap-3">
+            <div className="relative">
+              <Avatar className="w-32 h-32 border-4 border-primary/20">
+                <AvatarImage src={avatarUrl || undefined} alt={fullName} className="object-cover" />
+                <AvatarFallback className="text-4xl">{initials || '?'}</AvatarFallback>
+              </Avatar>
+              <label
+                className="absolute bottom-1 right-1 bg-primary text-primary-foreground rounded-full p-2.5 cursor-pointer hover:opacity-90 transition-opacity shadow-lg"
+              >
+                {uploading ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : (
+                  <Camera className="w-5 h-5" />
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleAvatarUpload}
+                  disabled={uploading}
+                />
+              </label>
+            </div>
+            <p className="text-xs text-muted-foreground">Tap camera to change photo</p>
+          </div>
+
+          {/* Fields */}
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Full Name *</Label>
+              <Input
+                value={fullName}
+                onChange={(e) => { setFullName(e.target.value); setFormErrors((p) => ({ ...p, fullName: '' })); }}
+                placeholder="Your full name"
+                className={`h-12 ${formErrors.fullName ? 'border-destructive' : ''}`}
+                maxLength={100}
+              />
+              {formErrors.fullName && <p className="text-xs text-destructive">{formErrors.fullName}</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label>Phone</Label>
+              <Input
+                value={phone}
+                onChange={(e) => { setPhone(e.target.value); setFormErrors((p) => ({ ...p, phone: '' })); }}
+                placeholder="e.g. 0712 345 678"
+                className={`h-12 ${formErrors.phone ? 'border-destructive' : ''}`}
+                type="tel"
+                inputMode="tel"
+                maxLength={15}
+              />
+              {formErrors.phone && <p className="text-xs text-destructive">{formErrors.phone}</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label>Email</Label>
+              <Input
+                value={email}
+                disabled
+                className="h-12 bg-muted"
+              />
+              <p className="text-[10px] text-muted-foreground">Email cannot be changed</p>
+            </div>
+          </div>
+
+          <Button
+            onClick={handleSave}
+            disabled={saving || !fullName.trim()}
+            className="w-full h-12"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Save className="w-4 h-4 mr-1.5" />}
+            Save Profile
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+export default FieldWorkerProfile;

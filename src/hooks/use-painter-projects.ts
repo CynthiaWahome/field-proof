@@ -32,7 +32,7 @@ export const emptyForm = {
 
 export type ProjectForm = typeof emptyForm;
 
-export function usePainterProjects() {
+export function useFieldWorkerProjects() {
   const { user } = useAuth();
   const [projects, setProjects] = useState<PainterProject[]>([]);
   const [loading, setLoading] = useState(true);

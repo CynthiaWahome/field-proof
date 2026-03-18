@@ -14,7 +14,7 @@ import { submissionSchema, validatePhoto, getFieldErrors } from '@/lib/validatio
 
 const STEP_LABELS = ['Before Photo', 'After Photo', 'Shop Details', 'Dimensions', 'Review'];
 
-const PainterSubmit = () => {
+const FieldWorkerSubmit = () => {
   const { user } = useAuth();
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
@@ -551,4 +551,4 @@ const PainterSubmit = () => {
   );
 };
 
-export default PainterSubmit;
+export default FieldWorkerSubmit;

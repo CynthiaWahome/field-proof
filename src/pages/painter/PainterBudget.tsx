@@ -43,7 +43,7 @@ interface ProjectInfo {
 
 const PAGE_SIZE = 5;
 
-const PainterBudget = () => {
+const FieldWorkerBudget = () => {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -429,4 +429,4 @@ const Pagination = ({ page, total, onChange }: { page: number; total: number; on
   </div>
 );
 
-export default PainterBudget;
+export default FieldWorkerBudget;

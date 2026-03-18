@@ -10,7 +10,7 @@ import { Loader2, Camera, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { profileSchema, getFieldErrors, validatePhoto } from '@/lib/validation';
 
-const PainterProfile = () => {
+const FieldWorkerProfile = () => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -219,4 +219,4 @@ const PainterProfile = () => {
   );
 };
 
-export default PainterProfile;
+export default FieldWorkerProfile;

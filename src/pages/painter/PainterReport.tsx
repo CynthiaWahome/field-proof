@@ -76,7 +76,7 @@ function endOfDay(d: Date) {
   return r;
 }
 
-const PainterReport = () => {
+const FieldWorkerReport = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [tab, setTab] = useState<'daily' | 'weekly'>('daily');
@@ -1246,4 +1246,4 @@ const PainterReport = () => {
   );
 };
 
-export default PainterReport;
+export default FieldWorkerReport;

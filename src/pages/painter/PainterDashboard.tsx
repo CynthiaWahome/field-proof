@@ -34,7 +34,7 @@ interface PainterProject {
   submission_count: number;
 }
 
-const PainterDashboard = () => {
+const FieldWorkerDashboard = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [projects, setProjects] = useState<PainterProject[]>([]);
@@ -417,4 +417,4 @@ const PainterDashboard = () => {
   );
 };
 
-export default PainterDashboard;
+export default FieldWorkerDashboard;
