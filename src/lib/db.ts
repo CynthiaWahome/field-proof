@@ -1,0 +1,42 @@
+import Dexie, { type Table } from 'dexie';
+
+export interface OfflineSubmission {
+  id?: number;
+  localId: string;
+  allocation_id?: string;
+  field_worker_project_id?: string;
+  field_worker_id: string;
+  shop_name: string;
+  shop_phone: string;
+  county: string;
+  sub_county: string;
+  ward: string;
+  site_name: string;
+  length_ft: number;
+  height_ft: number;
+  sq_feet: number;
+  before_photo_blob?: Blob;
+  after_photo_blob?: Blob;
+  before_photo_hash?: string;
+  after_photo_hash?: string;
+  latitude: number | null;
+  longitude: number | null;
+  captured_at: string;
+  entry_number: number;
+  status: 'queued' | 'syncing' | 'synced' | 'failed';
+  created_at: string;
+  error?: string;
+}
+
+export class FieldProofDatabase extends Dexie {
+  submissions!: Table<OfflineSubmission>;
+
+  constructor() {
+    super('FieldProofOfflineDB');
+    this.version(1).stores({
+      submissions: '++id, localId, field_worker_id, status, created_at'
+    });
+  }
+}
+
+export const db = new FieldProofDatabase();
