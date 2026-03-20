@@ -21,9 +21,9 @@ const BottomNav = () => {
     if (!user) return;
     const fetchActiveProject = async () => {
       const { data } = await supabase
-        .from('painter_projects')
+        .from('field_worker_projects')
         .select('id')
-        .eq('painter_id', user.id)
+        .eq('field_worker_id', user.id)
         .eq('is_active', true)
         .maybeSingle();
       if (data) setActiveProjectId(data.id);

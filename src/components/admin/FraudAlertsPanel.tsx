@@ -23,7 +23,7 @@ interface FraudFlag {
   resolved_at: string | null;
   resolution: string | null;
   shop_name?: string;
-  painter_name?: string;
+  field_worker_name?: string;
 }
 
 const FRAUD_TYPES = [
@@ -60,14 +60,14 @@ const FraudAlertsPanel = () => {
     const subIds = [...new Set(data.map((f) => f.submission_id))];
     const { data: subs } = await supabase
       .from('submissions')
-      .select('id, shop_name, painter_id')
+      .select('id, shop_name, field_worker_id')
       .in('id', subIds);
 
-    const painterIds = [...new Set(subs?.map((s) => s.painter_id) || [])];
+    const field_workerIds = [...new Set(subs?.map((s) => s.field_worker_id) || [])];
     const { data: profiles } = await supabase
       .from('profiles')
       .select('user_id, full_name')
-      .in('user_id', painterIds);
+      .in('user_id', field_workerIds);
 
     const subMap = new Map(subs?.map((s) => [s.id, s]) || []);
     const profileMap = new Map(profiles?.map((p) => [p.user_id, p.full_name]) || []);
@@ -78,7 +78,7 @@ const FraudAlertsPanel = () => {
         ...f,
         fraud_type: f.fraud_type || 'manual',
         shop_name: sub?.shop_name || '—',
-        painter_name: sub ? profileMap.get(sub.painter_id) || 'Unknown' : '—',
+        field_worker_name: sub ? profileMap.get(sub.field_worker_id) || 'Unknown' : '—',
       };
     });
 
@@ -172,7 +172,7 @@ const FraudAlertsPanel = () => {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-sm font-medium truncate">{flag.shop_name}</p>
-                          <p className="text-xs text-muted-foreground">{flag.painter_name}</p>
+                          <p className="text-xs text-muted-foreground">{flag.field_worker_name}</p>
                           <p className="text-xs text-muted-foreground mt-0.5">{flag.reason}</p>
                         </div>
                         <span className="text-[10px] text-muted-foreground whitespace-nowrap">
@@ -223,7 +223,7 @@ const FraudAlertsPanel = () => {
           <div className="space-y-3">
             <div className="bg-muted rounded-lg p-3 text-sm">
               <p><span className="font-medium">Shop:</span> {resolveDialog?.shop_name}</p>
-              <p><span className="font-medium">FieldWorker:</span> {resolveDialog?.painter_name}</p>
+              <p><span className="font-medium">FieldWorker:</span> {resolveDialog?.field_worker_name}</p>
               <p><span className="font-medium">Reason:</span> {resolveDialog?.reason}</p>
             </div>
             <div className="space-y-1">

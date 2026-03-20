@@ -5,7 +5,7 @@ export async function generatePPTX(data: ReportData): Promise<Blob> {
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_16x9';
   pptx.author = 'BrandTrack';
-  pptx.title = `Weekly Report — ${data.painterName} — ${data.weekStart}`;
+  pptx.title = `Weekly Report — ${data.field_workerName} — ${data.weekStart}`;
 
   // Title slide
   const titleSlide = pptx.addSlide();
@@ -15,7 +15,7 @@ export async function generatePPTX(data: ReportData): Promise<Blob> {
     fontSize: 32, color: 'FFFFFF', bold: true, fontFace: 'Arial',
   });
   titleSlide.addText(
-    `${data.projectName} — ${data.regionName}\n${data.painterName}\nWeek: ${data.weekStart} to ${data.weekEnd}\n${data.submissions.length} entries · ${data.totalSqFt.toLocaleString()} sq ft`,
+    `${data.projectName} — ${data.regionName}\n${data.field_workerName}\nWeek: ${data.weekStart} to ${data.weekEnd}\n${data.submissions.length} entries · ${data.totalSqFt.toLocaleString()} sq ft`,
     {
       x: 0.5, y: 3, w: 9, h: 2,
       fontSize: 16, color: 'FFFFFF', fontFace: 'Arial', lineSpacing: 24,
@@ -29,7 +29,7 @@ export async function generatePPTX(data: ReportData): Promise<Blob> {
 
   for (let slideStart = 0; slideStart < data.submissions.length; slideStart += PAIRS_PER_SLIDE) {
     const slide = pptx.addSlide();
-    slide.addText(`${data.painterName} — ${data.regionName}`, {
+    slide.addText(`${data.field_workerName} — ${data.regionName}`, {
       x: 0.2, y: 0.05, w: 9, h: 0.35,
       fontSize: 10, color: '666666', fontFace: 'Arial',
     });

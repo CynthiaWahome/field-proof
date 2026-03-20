@@ -39,7 +39,7 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
   const fetchReports = async () => {
     const { data } = await supabase
       .from('weekly_reports')
-      .select('*, allocations(id, painter_id, regions(name))')
+      .select('*, allocations(id, field_worker_id, regions(name))')
       .eq('status', pendingStatus)
       .order('week_start', { ascending: false });
     setReports(data || []);
@@ -70,9 +70,9 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
   };
 
   // Get field_worker name for a report
-  const [painterNames, setPainterNames] = useState<Record<string, string>>({});
+  const [field_workerNames, setFieldWorkerNames] = useState<Record<string, string>>({});
   useEffect(() => {
-    const pIds = [...new Set(reports.map((r) => r.allocations?.painter_id).filter(Boolean))];
+    const pIds = [...new Set(reports.map((r) => r.allocations?.field_worker_id).filter(Boolean))];
     if (!pIds.length) return;
     supabase
       .from('profiles')
@@ -81,7 +81,7 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
       .then(({ data }) => {
         const map: Record<string, string> = {};
         data?.forEach((p) => { map[p.user_id] = p.full_name; });
-        setPainterNames(map);
+        setFieldWorkerNames(map);
       });
   }, [reports]);
 
@@ -201,8 +201,8 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
         </div>
       ) : (
         reports.map((r) => {
-          const painterId = r.allocations?.painter_id;
-          const painterName = painterId ? painterNames[painterId] || 'Loading…' : 'Unknown';
+          const field_workerId = r.allocations?.field_worker_id;
+          const field_workerName = field_workerId ? field_workerNames[field_workerId] || 'Loading…' : 'Unknown';
           const regionName = r.allocations?.regions?.name || 'Region';
           const isExpanded = expandedId === r.id;
 
@@ -214,7 +214,7 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
               >
                 <CardTitle className="text-base flex items-center justify-between">
                   <div>
-                    <p className="font-semibold">{painterName}</p>
+                    <p className="font-semibold">{field_workerName}</p>
                     <p className="text-sm text-muted-foreground font-normal">{regionName}</p>
                   </div>
                   <div className="flex items-center gap-2">

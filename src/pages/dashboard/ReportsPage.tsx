@@ -63,18 +63,18 @@ const ReportsPage = () => {
     if (!selectedRegion) { setAllocations([]); return; }
     supabase
       .from('allocations')
-      .select('id, painter_id, profiles!allocations_painter_id_fkey(full_name)')
+      .select('id, field_worker_id, profiles!allocations_field_worker_id_fkey(full_name)')
       .eq('region_id', selectedRegion)
       .then(async ({ data, error }) => {
         // Fallback: if FK join fails, manually get profiles
         if (error || !data) {
           const { data: allocs } = await supabase
             .from('allocations')
-            .select('id, painter_id')
+            .select('id, field_worker_id')
             .eq('region_id', selectedRegion);
 
           if (allocs?.length) {
-            const pIds = [...new Set(allocs.map((a) => a.painter_id))];
+            const pIds = [...new Set(allocs.map((a) => a.field_worker_id))];
             const { data: profiles } = await supabase
               .from('profiles')
               .select('user_id, full_name')
@@ -84,7 +84,7 @@ const ReportsPage = () => {
             setAllocations(
               allocs.map((a) => ({
                 ...a,
-                painter_name: profMap.get(a.painter_id) || 'Unknown',
+                field_worker_name: profMap.get(a.field_worker_id) || 'Unknown',
               }))
             );
           } else {
@@ -94,7 +94,7 @@ const ReportsPage = () => {
           setAllocations(
             data.map((a: any) => ({
               ...a,
-              painter_name: a.profiles?.full_name || 'Unknown',
+              field_worker_name: a.profiles?.full_name || 'Unknown',
             }))
           );
         }
@@ -133,7 +133,7 @@ const ReportsPage = () => {
     try {
       let blob: Blob;
       let filename: string;
-      const baseName = `BrandTrack_${previewData.painterName.replace(/\s+/g, '_')}_${previewData.weekStart}`;
+      const baseName = `BrandTrack_${previewData.field_workerName.replace(/\s+/g, '_')}_${previewData.weekStart}`;
 
       if (format === 'pdf') {
         blob = await generatePDF(previewData);
@@ -207,7 +207,7 @@ const ReportsPage = () => {
               <Label>FieldWorker *</Label>
               <select className={selectClass} value={selectedAllocation} onChange={(e) => setSelectedAllocation(e.target.value)} disabled={!selectedRegion}>
                 <option value="">Select field_worker…</option>
-                {allocations.map((a: any) => <option key={a.id} value={a.id}>{a.painter_name}</option>)}
+                {allocations.map((a: any) => <option key={a.id} value={a.id}>{a.field_worker_name}</option>)}
               </select>
             </div>
             <div className="space-y-2">
@@ -235,7 +235,7 @@ const ReportsPage = () => {
             <CardContent className="p-6">
               <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
                 <div>
-                  <h2 className="text-lg font-semibold">{previewData.painterName}</h2>
+                  <h2 className="text-lg font-semibold">{previewData.field_workerName}</h2>
                   <p className="text-sm text-muted-foreground">
                     {previewData.regionName} · {previewData.projectName}
                   </p>

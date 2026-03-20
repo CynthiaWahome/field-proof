@@ -2,8 +2,8 @@ export interface OfflineSubmission {
   id?: number;
   localId: string;
   allocation_id?: string;
-  painter_project_id?: string;
-  painter_id: string;
+  field_worker_project_id?: string;
+  field_worker_id: string;
   shop_name: string;
   shop_phone: string;
   location_name: string;
@@ -48,7 +48,7 @@ const openDb = (): Promise<IDBDatabase> => {
       if (!database.objectStoreNames.contains(STORE_NAME)) {
         const store = database.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
         store.createIndex('status', 'status', { unique: false });
-        store.createIndex('painter_id', 'painter_id', { unique: false });
+        store.createIndex('field_worker_id', 'field_worker_id', { unique: false });
         store.createIndex('created_at', 'created_at', { unique: false });
       }
     };

@@ -17,9 +17,9 @@ export function useActiveProject() {
     if (!user) { setLoading(false); return; }
 
     supabase
-      .from('painter_projects')
+      .from('field_worker_projects')
       .select('id, name, is_active')
-      .eq('painter_id', user.id)
+      .eq('field_worker_id', user.id)
       .filter('is_active', 'eq', true)
       .maybeSingle()
       .then(({ data }) => {

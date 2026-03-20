@@ -10,7 +10,7 @@ export function generateExcel(data: ReportData): Blob {
     [],
     ['Project', data.projectName],
     ['Region', data.regionName],
-    ['FieldWorker', data.painterName],
+    ['FieldWorker', data.field_workerName],
     ['Week', `${data.weekStart} — ${data.weekEnd}`],
     ['Total Entries', data.submissions.length],
     ['Total Sq Ft', data.totalSqFt],
@@ -40,7 +40,7 @@ export function generateExcel(data: ReportData): Blob {
     { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 10 },
     { wch: 40 }, { wch: 40 },
   ];
-  XLSX.utils.book_append_sheet(wb, detailWs, data.painterName.slice(0, 31));
+  XLSX.utils.book_append_sheet(wb, detailWs, data.field_workerName.slice(0, 31));
 
   const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   return new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

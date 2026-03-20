@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
-import PainterActivityTable from '@/components/admin/PainterActivityTable';
+import FieldWorkerActivityTable from '@/components/admin/FieldWorkerActivityTable';
 import FraudAlertsPanel from '@/components/admin/FraudAlertsPanel';
 import StatsCards from '@/components/admin/StatsCards';
 import StatsCardsSkeleton from '@/components/admin/StatsCardsSkeleton';
@@ -41,7 +41,7 @@ const AdminDashboard = () => {
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2">
-          <PainterActivityTable />
+          <FieldWorkerActivityTable />
         </div>
         <div>
           <FraudAlertsPanel />

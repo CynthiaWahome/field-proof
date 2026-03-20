@@ -17,7 +17,7 @@ const ApprovalsPage = () => {
   const fetchReports = async () => {
     const { data } = await supabase
       .from('weekly_reports')
-      .select('*, allocations(id, painter_id, regions(name))')
+      .select('*, allocations(id, field_worker_id, regions(name))')
       .eq('status', pendingStatus)
       .order('week_start', { ascending: false });
     setReports(data || []);

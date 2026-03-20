@@ -27,7 +27,7 @@ export async function generatePDF(data: ReportData): Promise<Blob> {
   doc.text(`Week: ${data.weekStart} — ${data.weekEnd}`, pageW / 2, y);
   y += 6;
   doc.text(`Region: ${data.regionName}`, margin, y);
-  doc.text(`FieldWorker: ${data.painterName}`, pageW / 2, y);
+  doc.text(`FieldWorker: ${data.field_workerName}`, pageW / 2, y);
   y += 6;
   doc.text(`Total Sq Ft: ${data.totalSqFt.toLocaleString()}`, margin, y);
   doc.text(`Entries: ${data.submissions.length}`, pageW / 2, y);

@@ -37,7 +37,7 @@ async function fetchImageAsBase64(url: string, retries = 2): Promise<string | nu
  */
 export async function generatePhotoPptx(
   submissions: PhotoSubmission[],
-  painterName: string,
+  field_workerName: string,
   weekLabel: string
 ): Promise<Blob> {
   const pptx = new PptxGenJS();
@@ -98,7 +98,7 @@ export async function generatePhotoPptx(
     const pageNum = slideIdx + 1;
     const totalPages = Math.ceil(withPhotos.length / PAIRS_PER_SLIDE);
     slide.addText(
-      `${painterName} — ${weekLabel}  (${pageNum}/${totalPages})`,
+      `${field_workerName} — ${weekLabel}  (${pageNum}/${totalPages})`,
       {
         x: margin, y: 0.12, w: usableW, h: 0.4,
         fontSize: 13, color: '94a3b8', align: 'left', fontFace: 'Arial',

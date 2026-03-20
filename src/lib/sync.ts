@@ -28,8 +28,8 @@ export async function hashBlob(blob: Blob): Promise<string> {
 }
 
 // ---- Photo upload ----
-async function uploadPhoto(blob: Blob, painterId: string, filename: string): Promise<string> {
-  const path = `${painterId}/${Date.now()}_${filename}`;
+async function uploadPhoto(blob: Blob, field_workerId: string, filename: string): Promise<string> {
+  const path = `${field_workerId}/${Date.now()}_${filename}`;
   const { error } = await withTimeout(
     supabase.storage.from('photos').upload(path, blob, { contentType: blob.type })
   );
@@ -53,18 +53,18 @@ async function syncSubmission(item: OfflineSubmission) {
       if (!(item.before_photo_blob instanceof Blob)) {
         throw new Error('Before photo is corrupted in offline storage. Please re-capture and submit again.');
       }
-      before_photo_url = await uploadPhoto(item.before_photo_blob, item.painter_id, 'before.jpg');
+      before_photo_url = await uploadPhoto(item.before_photo_blob, item.field_worker_id, 'before.jpg');
     }
 
     if (item.after_photo_blob) {
       if (!(item.after_photo_blob instanceof Blob)) {
         throw new Error('After photo is corrupted in offline storage. Please re-capture and submit again.');
       }
-      after_photo_url = await uploadPhoto(item.after_photo_blob, item.painter_id, 'after.jpg');
+      after_photo_url = await uploadPhoto(item.after_photo_blob, item.field_worker_id, 'after.jpg');
     }
 
     const insertData: Record<string, any> = {
-      painter_id: item.painter_id,
+      field_worker_id: item.field_worker_id,
       shop_name: item.shop_name,
       shop_phone: item.shop_phone,
       location_name: item.location_name,
@@ -87,8 +87,8 @@ async function syncSubmission(item: OfflineSubmission) {
       insertData.allocation_id = item.allocation_id;
     }
 
-    if (item.painter_project_id) {
-      insertData.painter_project_id = item.painter_project_id;
+    if (item.field_worker_project_id) {
+      insertData.field_worker_project_id = item.field_worker_project_id;
     }
 
     const doInsert = async (payload: Record<string, any>) =>

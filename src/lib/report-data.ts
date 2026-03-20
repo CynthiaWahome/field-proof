@@ -17,7 +17,7 @@ export interface ReportSubmission {
 export interface ReportData {
   projectName: string;
   regionName: string;
-  painterName: string;
+  field_workerName: string;
   weekStart: string;
   weekEnd: string;
   submissions: ReportSubmission[];
@@ -32,14 +32,14 @@ export async function fetchReportData(
   // Get allocation with region + field_worker
   const { data: alloc } = await supabase
     .from('allocations')
-    .select('id, painter_id, regions(name, project_id, projects(name))')
+    .select('id, field_worker_id, regions(name, project_id, projects(name))')
     .eq('id', allocationId)
     .single();
 
   const { data: profile } = await supabase
     .from('profiles')
     .select('full_name')
-    .eq('user_id', alloc?.painter_id || '')
+    .eq('user_id', alloc?.field_worker_id || '')
     .single();
 
   // Get submissions for the week
@@ -59,7 +59,7 @@ export async function fetchReportData(
   return {
     projectName: region?.projects?.name || 'Unknown Project',
     regionName: region?.name || 'Unknown Region',
-    painterName: profile?.full_name || 'Unknown FieldWorker',
+    field_workerName: profile?.full_name || 'Unknown FieldWorker',
     weekStart,
     weekEnd,
     submissions,
