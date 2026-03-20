@@ -19,7 +19,11 @@ export type Database = {
           created_at: string
           end_date: string
           id: string
+<<<<<<< HEAD
           field_worker_id: string
+=======
+          painter_id: string
+>>>>>>> origin/dev
           region_id: string
           se_id: string | null
           start_date: string
@@ -29,7 +33,11 @@ export type Database = {
           created_at?: string
           end_date: string
           id?: string
+<<<<<<< HEAD
           field_worker_id: string
+=======
+          painter_id: string
+>>>>>>> origin/dev
           region_id: string
           se_id?: string | null
           start_date: string
@@ -39,7 +47,11 @@ export type Database = {
           created_at?: string
           end_date?: string
           id?: string
+<<<<<<< HEAD
           field_worker_id?: string
+=======
+          painter_id?: string
+>>>>>>> origin/dev
           region_id?: string
           se_id?: string | null
           start_date?: string
@@ -96,8 +108,13 @@ export type Database = {
           entry_date: string
           entry_type: string
           id: string
+<<<<<<< HEAD
           field_worker_id: string
           field_worker_project_id: string
+=======
+          painter_id: string
+          painter_project_id: string
+>>>>>>> origin/dev
         }
         Insert: {
           amount: number
@@ -106,8 +123,13 @@ export type Database = {
           entry_date?: string
           entry_type: string
           id?: string
+<<<<<<< HEAD
           field_worker_id: string
           field_worker_project_id: string
+=======
+          painter_id: string
+          painter_project_id: string
+>>>>>>> origin/dev
         }
         Update: {
           amount?: number
@@ -116,6 +138,7 @@ export type Database = {
           entry_date?: string
           entry_type?: string
           id?: string
+<<<<<<< HEAD
           field_worker_id?: string
           field_worker_project_id?: string
         }
@@ -125,11 +148,26 @@ export type Database = {
             columns: ["field_worker_project_id"]
             isOneToOne: false
             referencedRelation: "field_worker_projects"
+=======
+          painter_id?: string
+          painter_project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "budget_entries_painter_project_id_fkey"
+            columns: ["painter_project_id"]
+            isOneToOne: false
+            referencedRelation: "painter_projects"
+>>>>>>> origin/dev
             referencedColumns: ["id"]
           },
         ]
       }
+<<<<<<< HEAD
       field_worker_projects: {
+=======
+      painter_projects: {
+>>>>>>> origin/dev
         Row: {
           area_name: string | null
           county: string
@@ -138,7 +176,11 @@ export type Database = {
           is_active: boolean
           location_name: string
           name: string
+<<<<<<< HEAD
           field_worker_id: string
+=======
+          painter_id: string
+>>>>>>> origin/dev
           rate_per_sqft: number | null
           se_name: string | null
           site_name: string | null
@@ -153,7 +195,11 @@ export type Database = {
           is_active?: boolean
           location_name: string
           name: string
+<<<<<<< HEAD
           field_worker_id: string
+=======
+          painter_id: string
+>>>>>>> origin/dev
           rate_per_sqft?: number | null
           se_name?: string | null
           site_name?: string | null
@@ -168,7 +214,11 @@ export type Database = {
           is_active?: boolean
           location_name?: string
           name?: string
+<<<<<<< HEAD
           field_worker_id?: string
+=======
+          painter_id?: string
+>>>>>>> origin/dev
           rate_per_sqft?: number | null
           se_name?: string | null
           site_name?: string | null
@@ -326,8 +376,13 @@ export type Database = {
           length_ft: number | null
           location_name: string | null
           longitude: number | null
+<<<<<<< HEAD
           field_worker_id: string
           field_worker_project_id: string | null
+=======
+          painter_id: string
+          painter_project_id: string | null
+>>>>>>> origin/dev
           shop_name: string
           shop_phone: string | null
           sq_feet: number
@@ -349,8 +404,13 @@ export type Database = {
           length_ft?: number | null
           location_name?: string | null
           longitude?: number | null
+<<<<<<< HEAD
           field_worker_id: string
           field_worker_project_id?: string | null
+=======
+          painter_id: string
+          painter_project_id?: string | null
+>>>>>>> origin/dev
           shop_name: string
           shop_phone?: string | null
           sq_feet?: number
@@ -372,8 +432,13 @@ export type Database = {
           length_ft?: number | null
           location_name?: string | null
           longitude?: number | null
+<<<<<<< HEAD
           field_worker_id?: string
           field_worker_project_id?: string | null
+=======
+          painter_id?: string
+          painter_project_id?: string | null
+>>>>>>> origin/dev
           shop_name?: string
           shop_phone?: string | null
           sq_feet?: number
@@ -389,10 +454,17 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+<<<<<<< HEAD
             foreignKeyName: "submissions_field_worker_project_id_fkey"
             columns: ["field_worker_project_id"]
             isOneToOne: false
             referencedRelation: "field_worker_projects"
+=======
+            foreignKeyName: "submissions_painter_project_id_fkey"
+            columns: ["painter_project_id"]
+            isOneToOne: false
+            referencedRelation: "painter_projects"
+>>>>>>> origin/dev
             referencedColumns: ["id"]
           },
         ]
@@ -464,7 +536,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+<<<<<<< HEAD
       admin_find_field_worker_email: {
+=======
+      admin_find_painter_email: {
+>>>>>>> origin/dev
         Args: { _search: string }
         Returns: {
           email: string

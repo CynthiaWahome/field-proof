@@ -1,5 +1,10 @@
+<<<<<<< HEAD
 import { useState, useEffect } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+=======
+import { useState } from 'react';
+import { Navigate } from 'react-router-dom';
+>>>>>>> origin/dev
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
@@ -7,11 +12,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { toast } from 'sonner';
+<<<<<<< HEAD
 import { MapPin, CheckCircle } from 'lucide-react';
 
 const Login = () => {
   const { session, isVerified } = useAuth();
   const navigate = useNavigate();
+=======
+import { MapPin } from 'lucide-react';
+
+const Login = () => {
+  const { session } = useAuth();
+>>>>>>> origin/dev
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
@@ -19,6 +31,7 @@ const Login = () => {
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+<<<<<<< HEAD
   const [emailVerified, setEmailVerified] = useState(false);
   const [verifying, setVerifying] = useState(false);
 
@@ -98,6 +111,10 @@ const Login = () => {
 
   // Redirect if logged in and verified
   if (session && isVerified) {
+=======
+
+  if (session) {
+>>>>>>> origin/dev
     return <Navigate to="/" replace />;
   }
 
@@ -116,7 +133,11 @@ const Login = () => {
           },
         });
         if (error) throw error;
+<<<<<<< HEAD
         navigate(`/check-email?email=${encodeURIComponent(email)}`);
+=======
+        toast.success('Account created! Check your email to confirm.');
+>>>>>>> origin/dev
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -262,4 +283,8 @@ const Login = () => {
   );
 };
 
+<<<<<<< HEAD
 export default Login;
+=======
+export default Login;
+>>>>>>> origin/dev

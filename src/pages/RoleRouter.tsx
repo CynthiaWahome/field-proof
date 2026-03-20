@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { useEffect, useState, useRef } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
@@ -109,12 +110,23 @@ const RoleRouter = () => {
   }, [isVerifyFlow, loading, session]);
 
   if (loading || verifying || roleLoading) {
+=======
+import { Navigate } from 'react-router-dom';
+import { useAuth } from '@/lib/auth';
+import { Shield } from 'lucide-react';
+
+const RoleRouter = () => {
+  const { role, loading, session } = useAuth();
+
+  if (loading) {
+>>>>>>> origin/dev
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center space-y-3">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mx-auto animate-pulse">
             <Shield className="w-6 h-6 text-primary-foreground" />
           </div>
+<<<<<<< HEAD
           <p className="text-muted-foreground">
             {isVerifyFlow
               ? "Verifying your email…"
@@ -122,11 +134,15 @@ const RoleRouter = () => {
                 ? "Loading your account…"
                 : "Loading…"}
           </p>
+=======
+          <p className="text-muted-foreground">Loading...</p>
+>>>>>>> origin/dev
         </div>
       </div>
     );
   }
 
+<<<<<<< HEAD
   if (emailJustVerified) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-primary px-4">
@@ -155,10 +171,13 @@ const RoleRouter = () => {
     );
   }
 
+=======
+>>>>>>> origin/dev
   if (!session) {
     return <Navigate to="/login" replace />;
   }
 
+<<<<<<< HEAD
   if (!isVerified) {
     return <Navigate to="/check-email" replace />;
   }
@@ -203,6 +222,14 @@ const RoleRouter = () => {
     role === "manager" ||
     role === "auditor"
   ) {
+=======
+  // MVP: default authenticated users to field_worker flow
+  if (!role || role === 'field_worker') {
+    return <Navigate to="/field_worker" replace />;
+  }
+
+  if (role === 'admin' || role === 'supervisor' || role === 'manager' || role === 'auditor') {
+>>>>>>> origin/dev
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -210,3 +237,7 @@ const RoleRouter = () => {
 };
 
 export default RoleRouter;
+<<<<<<< HEAD
+=======
+
+>>>>>>> origin/dev

@@ -1,3 +1,9 @@
+<<<<<<< HEAD
+=======
+/**
+ * @vitest-environment jsdom
+ */
+>>>>>>> origin/dev
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
@@ -69,9 +75,15 @@ describe('Login Component Migration', () => {
       </BrowserRouter>
     );
 
+<<<<<<< HEAD
     const emailInput = screen.getByPlaceholderText(/you@example.com/i);
     const passwordInput = screen.getByPlaceholderText(/••••••••/i);
     const submitButton = screen.getByRole('button', { name: /Sign In/i });
+=======
+    const emailInput = screen.getAllByPlaceholderText(/you@example.com/i)[0];
+    const passwordInput = screen.getAllByPlaceholderText(/••••••••/i)[0];
+    const submitButton = screen.getAllByRole('button', { name: /Sign In/i })[0];
+>>>>>>> origin/dev
 
     const testPassword = 'TEST_PASSWORD_VALIDATION';
     fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
