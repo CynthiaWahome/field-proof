@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
@@ -7,10 +7,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { MapPin } from 'lucide-react';
+import { MapPin, CheckCircle } from 'lucide-react';
 
 const Login = () => {
-  const { session } = useAuth();
+  const { session, isVerified } = useAuth();
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
@@ -18,8 +19,85 @@ const Login = () => {
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [verifying, setVerifying] = useState(false);
 
-  if (session) {
+  // Handle email verification from URL hash
+  useEffect(() => {
+    const handleVerification = async () => {
+      const hashParams = new URLSearchParams(window.location.hash.substring(1));
+      const accessToken = hashParams.get('access_token');
+      const refreshToken = hashParams.get('refresh_token');
+
+      if (accessToken && refreshToken) {
+        console.log('Processing email verification...');
+        setVerifying(true);
+        window.location.hash = '';
+        
+        const { error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+
+        if (error) {
+          console.error('Verification error:', error);
+          toast.error('Email verification failed');
+          setVerifying(false);
+        } else {
+          console.log('Email verified successfully!');
+          setEmailVerified(true);
+        }
+      }
+    };
+
+    handleVerification();
+  }, []);
+
+  // Show verifying state
+  if (verifying) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-primary px-4">
+        <Card className="w-full max-w-sm border-0 shadow-2xl">
+          <CardHeader className="text-center">
+            <CardTitle>Verifying your email...</CardTitle>
+          </CardHeader>
+        </Card>
+      </div>
+    );
+  }
+
+  // Show success after verification
+  if (emailVerified) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-primary px-4">
+        <Card className="w-full max-w-sm border-0 shadow-2xl animate-in fade-in zoom-in duration-300">
+          <CardHeader className="text-center space-y-3 pb-2">
+            <div className="mx-auto w-16 h-16 bg-green-50 text-green-600 rounded-full flex items-center justify-center shadow-inner">
+              <CheckCircle className="w-8 h-8" />
+            </div>
+            <CardTitle className="text-2xl font-bold text-slate-900">Email Verified!</CardTitle>
+            <CardDescription className="text-base text-slate-600">
+              Your email has been confirmed. You can now log in.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button 
+              className="w-full h-12"
+              onClick={() => {
+                setEmailVerified(false);
+                navigate('/login');
+              }}
+            >
+              Go to Login
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Redirect if logged in and verified
+  if (session && isVerified) {
     return <Navigate to="/" replace />;
   }
 
@@ -38,7 +116,7 @@ const Login = () => {
           },
         });
         if (error) throw error;
-        toast.success('Account created! Check your email to confirm.');
+        navigate(`/check-email?email=${encodeURIComponent(email)}`);
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;

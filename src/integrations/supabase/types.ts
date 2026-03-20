@@ -19,7 +19,7 @@ export type Database = {
           created_at: string
           end_date: string
           id: string
-          painter_id: string
+          field_worker_id: string
           region_id: string
           se_id: string | null
           start_date: string
@@ -29,7 +29,7 @@ export type Database = {
           created_at?: string
           end_date: string
           id?: string
-          painter_id: string
+          field_worker_id: string
           region_id: string
           se_id?: string | null
           start_date: string
@@ -39,7 +39,7 @@ export type Database = {
           created_at?: string
           end_date?: string
           id?: string
-          painter_id?: string
+          field_worker_id?: string
           region_id?: string
           se_id?: string | null
           start_date?: string
@@ -96,8 +96,8 @@ export type Database = {
           entry_date: string
           entry_type: string
           id: string
-          painter_id: string
-          painter_project_id: string
+          field_worker_id: string
+          field_worker_project_id: string
         }
         Insert: {
           amount: number
@@ -106,8 +106,8 @@ export type Database = {
           entry_date?: string
           entry_type: string
           id?: string
-          painter_id: string
-          painter_project_id: string
+          field_worker_id: string
+          field_worker_project_id: string
         }
         Update: {
           amount?: number
@@ -116,20 +116,20 @@ export type Database = {
           entry_date?: string
           entry_type?: string
           id?: string
-          painter_id?: string
-          painter_project_id?: string
+          field_worker_id?: string
+          field_worker_project_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "budget_entries_painter_project_id_fkey"
-            columns: ["painter_project_id"]
+            foreignKeyName: "budget_entries_field_worker_project_id_fkey"
+            columns: ["field_worker_project_id"]
             isOneToOne: false
-            referencedRelation: "painter_projects"
+            referencedRelation: "field_worker_projects"
             referencedColumns: ["id"]
           },
         ]
       }
-      painter_projects: {
+      field_worker_projects: {
         Row: {
           area_name: string | null
           county: string
@@ -138,7 +138,7 @@ export type Database = {
           is_active: boolean
           location_name: string
           name: string
-          painter_id: string
+          field_worker_id: string
           rate_per_sqft: number | null
           se_name: string | null
           site_name: string | null
@@ -153,7 +153,7 @@ export type Database = {
           is_active?: boolean
           location_name: string
           name: string
-          painter_id: string
+          field_worker_id: string
           rate_per_sqft?: number | null
           se_name?: string | null
           site_name?: string | null
@@ -168,7 +168,7 @@ export type Database = {
           is_active?: boolean
           location_name?: string
           name?: string
-          painter_id?: string
+          field_worker_id?: string
           rate_per_sqft?: number | null
           se_name?: string | null
           site_name?: string | null
@@ -326,8 +326,8 @@ export type Database = {
           length_ft: number | null
           location_name: string | null
           longitude: number | null
-          painter_id: string
-          painter_project_id: string | null
+          field_worker_id: string
+          field_worker_project_id: string | null
           shop_name: string
           shop_phone: string | null
           sq_feet: number
@@ -349,8 +349,8 @@ export type Database = {
           length_ft?: number | null
           location_name?: string | null
           longitude?: number | null
-          painter_id: string
-          painter_project_id?: string | null
+          field_worker_id: string
+          field_worker_project_id?: string | null
           shop_name: string
           shop_phone?: string | null
           sq_feet?: number
@@ -372,8 +372,8 @@ export type Database = {
           length_ft?: number | null
           location_name?: string | null
           longitude?: number | null
-          painter_id?: string
-          painter_project_id?: string | null
+          field_worker_id?: string
+          field_worker_project_id?: string | null
           shop_name?: string
           shop_phone?: string | null
           sq_feet?: number
@@ -389,10 +389,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "submissions_painter_project_id_fkey"
-            columns: ["painter_project_id"]
+            foreignKeyName: "submissions_field_worker_project_id_fkey"
+            columns: ["field_worker_project_id"]
             isOneToOne: false
-            referencedRelation: "painter_projects"
+            referencedRelation: "field_worker_projects"
             referencedColumns: ["id"]
           },
         ]
@@ -464,7 +464,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      admin_find_painter_email: {
+      admin_find_field_worker_email: {
         Args: { _search: string }
         Returns: {
           email: string
