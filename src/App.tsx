@@ -31,6 +31,7 @@ import SEApprovalsPage from "@/pages/dashboard/SEApprovalsPage";
 import ZSMApprovalsPage from "@/pages/dashboard/ZSMApprovalsPage";
 import ReportsPage from "@/pages/dashboard/ReportsPage";
 import NotFound from "./pages/NotFound";
+import CheckEmail from "./pages/CheckEmail";
 
 const queryClient = new QueryClient();
 
@@ -40,6 +41,7 @@ const AppInner = () => {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/check-email" element={<CheckEmail />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/" element={<RoleRouter />} />
