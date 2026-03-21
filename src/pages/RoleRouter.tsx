@@ -11,7 +11,6 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
-import LandingPage from "./LandingPage";
 
 function detectVerificationCallback(): boolean {
   const hashParams = new URLSearchParams(window.location.hash.substring(1));
@@ -172,7 +171,7 @@ const RoleRouter = () => {
   }
 
   if (!session) {
-    return <LandingPage />;
+    return <Navigate to="/login" replace />;
   }
 
   return null;
