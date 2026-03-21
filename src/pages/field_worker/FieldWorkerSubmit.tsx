@@ -384,7 +384,7 @@ const FieldWorkerSubmit = () => {
           <FieldError field="shopName" />
         </div>
         <div className="space-y-2">
-          <Label className="text-base">Location / Town *</Label>
+          <Label className="text-base">Site Name *</Label>
           <Input
             value={locationName}
             onChange={(e) => { setLocationName(e.target.value); setErrors((p) => ({ ...p, locationName: '' })); }}
@@ -451,7 +451,7 @@ const FieldWorkerSubmit = () => {
           <FieldError field="height" />
         </div>
         <div className="bg-accent rounded-xl p-4 text-center">
-          <p className="text-sm text-muted-foreground mb-1">Calculated Area</p>
+          <p className="text-sm text-muted-foreground mb-1">Calculated Sq Ft</p>
           <p className="text-3xl font-bold text-primary">
             {sqFeet ? `${sqFeet} sq ft` : '—'}
           </p>
@@ -504,7 +504,7 @@ const FieldWorkerSubmit = () => {
             <span className="font-medium text-foreground">{length} × {height} ft</span>
           </div>
           <div className="flex justify-between border-t border-border pt-2">
-            <span className="text-muted-foreground font-medium">Total Area</span>
+            <span className="text-muted-foreground font-medium">Total Sq Ft</span>
             <span className="font-bold text-primary text-base">{sqFeet} sq ft</span>
           </div>
           {lat && lng && (

@@ -1,6 +1,6 @@
 import ApprovalFlow from '@/components/admin/ApprovalFlow';
 
-const SEApprovalsPage = () => (
+const SupervisorApprovalsPage = () => (
   <ApprovalFlow
     pendingStatus="pending_se"
     approvedStatus="pending_zsm"
@@ -9,4 +9,4 @@ const SEApprovalsPage = () => (
   />
 );
 
-export default SEApprovalsPage;
+export default SupervisorApprovalsPage;

@@ -84,7 +84,7 @@ const FieldWorkerReport = () => {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState<string | null>(null);
   const [field_workerName, setFieldWorkerName] = useState('');
-  const [field_workerArea, setFieldWorkerArea] = useState('');
+  const [field_workerRegion, setFieldWorkerArea] = useState('');
   const [projectName, setProjectName] = useState('');
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [projectLoaded, setProjectLoaded] = useState(false);
@@ -1087,7 +1087,7 @@ const FieldWorkerReport = () => {
                   <CardContent className="p-3 text-sm space-y-1">
                     <p><span className="font-semibold">FieldWorker:</span> {field_workerName}</p>
                     <p><span className="font-semibold">Range:</span> {rangeLabel}</p>
-                    {tab === 'daily' && <p><span className="font-semibold">Area:</span> {areaInput || field_workerArea || 'N/A'}</p>}
+                    {tab === 'daily' && <p><span className="font-semibold">Area:</span> {areaInput || field_workerRegion || 'N/A'}</p>}
                     <p><span className="font-semibold">Outlets:</span> {submissions.length}</p>
                     <p><span className="font-semibold">Total Sq Ft:</span> {totalSqFt.toLocaleString()}</p>
                     {tab === 'weekly' && <p><span className="font-semibold">Weekly files:</span> PDF summary + PPT photos</p>}

@@ -1,6 +1,6 @@
 import ApprovalFlow from '@/components/admin/ApprovalFlow';
 
-const ZSMApprovalsPage = () => (
+const ManagerApprovalsPage = () => (
   <ApprovalFlow
     pendingStatus="pending_zsm"
     approvedStatus="locked"
@@ -10,4 +10,4 @@ const ZSMApprovalsPage = () => (
   />
 );
 
-export default ZSMApprovalsPage;
+export default ManagerApprovalsPage;

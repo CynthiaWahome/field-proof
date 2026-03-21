@@ -110,7 +110,7 @@ const LandingPage = () => {
                   { icon: <Zap className="w-5 h-5" />, title: "Offline-First", desc: "Background sync handles 3G/EDGE drops." },
                   { icon: <Smartphone className="w-5 h-5" />, title: "Native Mobile", desc: "Optimized for Android deployment." },
                   { icon: <Lock className="w-5 h-5" />, title: "Hardened RLS", desc: "Row-Level Security for enterprise data." },
-                  { icon: <BarChart3 className="w-5 h-5" />, title: "Admin Insights", desc: "Deep hierarchy for ZSM and SE roles." },
+                  { icon: <BarChart3 className="w-5 h-5" />, title: "Admin Insights", desc: "Deep hierarchy for Manager and Supervisor roles." },
                 ].map((item, i) => (
                   <div key={i} className="flex gap-4 p-4 border border-primary-foreground/20">
                     <div className="mt-1">{item.icon}</div>
