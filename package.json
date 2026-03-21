@@ -11,7 +11,10 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "supabase:types": "supabase gen types typescript --project-id $(grep VITE_SUPABASE_PROJECT_ID .env | cut -d '=' -f2) > src/integrations/supabase/types.ts",
+    "db:push": "supabase db push",
+    "db:pull": "supabase db pull"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -78,6 +81,7 @@
     "@eslint/js": "^9.32.0",
     "@tailwindcss/typography": "^0.5.16",
     "@testing-library/jest-dom": "^6.6.0",
+    "@testing-library/user-event": "^14.6.1",
     "@types/node": "^22.16.5",
     "@types/react": "^18.3.23",
     "@types/react-dom": "^18.3.7",
