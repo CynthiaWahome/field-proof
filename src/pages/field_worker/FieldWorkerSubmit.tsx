@@ -1,0 +1,554 @@
+import { useState, useRef, useEffect } from 'react';
+import { Camera, MapPin, ArrowRight, ArrowLeft, Check, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
+import { useAuth } from '@/lib/auth';
+import { db } from '@/lib/db';
+import { syncAllPending, hashBlob } from '@/lib/sync';
+import { supabase } from '@/integrations/supabase/client';
+import { useParams, useNavigate } from 'react-router-dom';
+import { submissionSchema, validatePhoto, getFieldErrors } from '@/lib/validation';
+
+const STEP_LABELS = ['Before Photo', 'After Photo', 'Shop Details', 'Dimensions', 'Review'];
+
+const FieldWorkerSubmit = () => {
+  const { user } = useAuth();
+  const { projectId } = useParams<{ projectId: string }>();
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0);
+
+  // Project info
+  const [project, setProject] = useState<{
+    id: string;
+    name: string;
+    county: string;
+    subcounty: string | null;
+    ward: string | null;
+    site_name: string | null;
+    se_name: string | null;
+    zsm_name: string | null;
+  } | null>(null);
+
+  // Photos
+  const [beforePhoto, setBeforePhoto] = useState<Blob | null>(null);
+  const [beforePreview, setBeforePreview] = useState('');
+  const [beforeHash, setBeforeHash] = useState('');
+  const [afterPhoto, setAfterPhoto] = useState<Blob | null>(null);
+  const [afterPreview, setAfterPreview] = useState('');
+  const [afterHash, setAfterHash] = useState('');
+
+  // Shop
+  const [shopName, setShopName] = useState('');
+  const [shopPhone, setShopPhone] = useState('');
+  const [locationName, setLocationName] = useState('');
+
+  // Dimensions
+  const [length, setLength] = useState('');
+  const [height, setHeight] = useState('');
+  const sqFeet = length && height ? String(Math.round(parseFloat(length) * parseFloat(height))) : '';
+
+  // Location
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(true);
+
+  // Validation errors
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const beforeRef = useRef<HTMLInputElement>(null);
+  const afterRef = useRef<HTMLInputElement>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setLat(pos.coords.latitude);
+          setLng(pos.coords.longitude);
+          setGpsLoading(false);
+        },
+        () => {
+          toast.error('Could not get location — GPS is required');
+          setGpsLoading(false);
+        },
+        { enableHighAccuracy: true, timeout: 15000 }
+      );
+    } else {
+      setGpsLoading(false);
+    }
+
+    // Load project info
+    if (user && projectId) {
+      supabase
+        .from('field_worker_projects')
+        .select('id, name, county, subcounty, ward, site_name, se_name, zsm_name')
+        .eq('id', projectId)
+        .eq('field_worker_id', user.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data) {
+            setProject(data as any);
+          }
+        });
+    }
+  }, [user, projectId]);
+
+  const handlePhoto = async (file: File, type: 'before' | 'after') => {
+    const photoError = validatePhoto(file);
+    if (photoError) {
+      toast.error(photoError);
+      return;
+    }
+
+    const blob = file.slice(0, file.size, file.type);
+    const hash = await hashBlob(blob);
+    if (type === 'before') {
+      setBeforePhoto(blob);
+      setBeforePreview(URL.createObjectURL(blob));
+      setBeforeHash(hash);
+    } else {
+      setAfterPhoto(blob);
+      setAfterPreview(URL.createObjectURL(blob));
+      setAfterHash(hash);
+    }
+  };
+
+  const validateStep3 = (): boolean => {
+    const result = submissionSchema.safeParse({
+      shopName,
+      shopPhone,
+      locationName,
+      length: 1, // dummy — validated on step 4
+      height: 1,
+    });
+    const fieldErrors = getFieldErrors(result);
+    // Only keep step-3 fields
+    const step3Errors: Record<string, string> = {};
+    if (fieldErrors.shopName) step3Errors.shopName = fieldErrors.shopName;
+    if (fieldErrors.shopPhone) step3Errors.shopPhone = fieldErrors.shopPhone;
+    if (fieldErrors.locationName) step3Errors.locationName = fieldErrors.locationName;
+    setErrors(step3Errors);
+    return Object.keys(step3Errors).length === 0;
+  };
+
+  const validateStep4 = (): boolean => {
+    const lenNum = parseFloat(length);
+    const hNum = parseFloat(height);
+    const result = submissionSchema.safeParse({
+      shopName: shopName || 'valid', // already validated
+      shopPhone: '',
+      locationName: locationName || 'valid',
+      length: isNaN(lenNum) ? undefined : lenNum,
+      height: isNaN(hNum) ? undefined : hNum,
+    });
+    const fieldErrors = getFieldErrors(result);
+    const step4Errors: Record<string, string> = {};
+    if (fieldErrors.length) step4Errors.length = fieldErrors.length;
+    if (fieldErrors.height) step4Errors.height = fieldErrors.height;
+    setErrors(step4Errors);
+    return Object.keys(step4Errors).length === 0;
+  };
+
+  const handleSubmit = async () => {
+    if (submitting) return;
+    if (!user) {
+      toast.error('Please sign in again');
+      return;
+    }
+
+    // Final full validation
+    const lenNum = parseFloat(length);
+    const hNum = parseFloat(height);
+    const result = submissionSchema.safeParse({
+      shopName,
+      shopPhone,
+      locationName,
+      length: isNaN(lenNum) ? undefined : lenNum,
+      height: isNaN(hNum) ? undefined : hNum,
+    });
+
+    if (!result.success) {
+      setErrors(getFieldErrors(result));
+      toast.error('Please fix validation errors before submitting');
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      // Compute next outlet number (max existing + 1) for this project
+      const [remoteRes, localRows] = await Promise.all([
+        projectId
+          ? supabase
+              .from('submissions')
+              .select('entry_number')
+              .eq('field_worker_id', user.id)
+              .eq('field_worker_project_id', projectId)
+              .order('entry_number', { ascending: false })
+              .limit(1)
+          : supabase
+              .from('submissions')
+              .select('entry_number')
+              .eq('field_worker_id', user.id)
+              .is('field_worker_project_id', null)
+              .order('entry_number', { ascending: false })
+              .limit(1),
+        db.submissions.where('field_worker_id').equals(user.id).toArray(),
+      ]);
+
+      const remoteMax =
+        remoteRes.error ? 0 : (((remoteRes.data?.[0] as any)?.entry_number as number | undefined) ?? 0);
+
+      const localMax = localRows
+        .filter((r) => (projectId ? r.field_worker_project_id === projectId : !r.field_worker_project_id))
+        .reduce((max, r) => Math.max(max, r.entry_number ?? 0), 0);
+
+      const nextEntryNumber = Math.max(remoteMax, localMax) + 1;
+
+      await db.submissions.add({
+        localId: crypto.randomUUID(),
+        field_worker_id: user.id,
+        field_worker_project_id: projectId || undefined,
+        shop_name: result.data.shopName,
+        shop_phone: result.data.shopPhone || undefined,
+        location_name: result.data.locationName,
+        length_ft: result.data.length,
+        height_ft: result.data.height,
+        sq_feet: result.data.length * result.data.height,
+        before_photo_blob: beforePhoto || undefined,
+        after_photo_blob: afterPhoto || undefined,
+        before_photo_hash: beforeHash || undefined,
+        after_photo_hash: afterHash || undefined,
+        latitude: lat,
+        longitude: lng,
+        captured_at: new Date().toISOString(),
+        entry_number: nextEntryNumber,
+        status: 'queued',
+        created_at: new Date().toISOString(),
+      });
+
+      toast.success('Submission saved! Will sync when online.');
+      if (navigator.onLine) syncAllPending();
+
+      if (projectId) {
+        navigate(`/field_worker/projects/${projectId}`);
+      } else {
+        navigate('/field_worker');
+      }
+    } catch {
+      toast.error('Failed to save submission');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const FieldError = ({ field }: { field: string }) =>
+    errors[field] ? <p className="text-xs text-destructive mt-1">{errors[field]}</p> : null;
+
+  const GpsOverlay = () =>
+    lat && lng ? (
+      <div className="absolute bottom-2 left-2 bg-foreground/80 text-background text-[11px] font-mono px-2 py-1 rounded flex items-center gap-1">
+        <MapPin className="w-3 h-3" />
+        {lat.toFixed(5)}, {lng.toFixed(5)}
+      </div>
+    ) : null;
+
+  const PhotoCapture = ({
+    type,
+    preview,
+    inputRef,
+  }: {
+    type: 'before' | 'after';
+    preview: string;
+    inputRef: React.RefObject<HTMLInputElement>;
+  }) => (
+    <>
+      <div
+        onClick={() => inputRef.current?.click()}
+        className="border-2 border-dashed border-border rounded-xl aspect-[4/3] flex items-center justify-center cursor-pointer active:bg-accent overflow-hidden relative"
+      >
+        {preview ? (
+          <>
+            <img src={preview} alt={type} className="w-full h-full object-contain bg-muted" />
+            <GpsOverlay />
+          </>
+        ) : (
+          <div className="text-center space-y-2 p-4">
+            <Camera className="w-14 h-14 mx-auto text-muted-foreground" />
+            <p className="text-base font-medium text-muted-foreground">
+              Tap to take {type} photo
+            </p>
+          </div>
+        )}
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => e.target.files?.[0] && handlePhoto(e.target.files[0], type)}
+      />
+    </>
+  );
+
+  const GpsBadge = () => (
+    <div className="flex items-center gap-2 text-xs bg-muted rounded-lg p-2.5">
+      <MapPin className="w-4 h-4 shrink-0 text-[hsl(var(--success))]" />
+      {gpsLoading ? (
+        <span className="text-muted-foreground flex items-center gap-1">
+          <Loader2 className="w-3 h-3 animate-spin" /> Getting location…
+        </span>
+      ) : lat && lng ? (
+        <span className="font-mono text-foreground">{lat.toFixed(5)}, {lng.toFixed(5)}</span>
+      ) : (
+        <span className="text-destructive font-medium">GPS unavailable</span>
+      )}
+    </div>
+  );
+
+  const NavButtons = ({
+    onBack,
+    onNext,
+    nextDisabled,
+    nextLabel = 'Next',
+  }: {
+    onBack?: () => void;
+    onNext: () => void;
+    nextDisabled: boolean;
+    nextLabel?: string;
+  }) => (
+    <div className="flex gap-3 pt-2">
+      {onBack && (
+        <Button variant="outline" onClick={onBack} className="flex-1 h-14 text-base">
+          <ArrowLeft className="w-5 h-5 mr-2" /> Back
+        </Button>
+      )}
+      <Button onClick={onNext} disabled={nextDisabled} className="flex-1 h-14 text-base">
+        {nextLabel} <ArrowRight className="w-5 h-5 ml-2" />
+      </Button>
+    </div>
+  );
+
+  const steps = [
+    // Step 0: Before photo
+    <Card key="s0">
+      <CardContent className="p-4 space-y-4">
+        <h2 className="text-lg font-bold">Step 1 — Before Photo</h2>
+        <p className="text-sm text-muted-foreground">Take a photo of the wall <strong>before</strong> painting</p>
+        <PhotoCapture type="before" preview={beforePreview} inputRef={beforeRef} />
+        <GpsBadge />
+        <NavButtons onNext={() => setStep(1)} nextDisabled={!beforePhoto || !lat} />
+      </CardContent>
+    </Card>,
+
+    // Step 1: After photo
+    <Card key="s1">
+      <CardContent className="p-4 space-y-4">
+        <h2 className="text-lg font-bold">Step 2 — After Photo</h2>
+        <p className="text-sm text-muted-foreground">Take a photo of the wall <strong>after</strong> painting</p>
+        <PhotoCapture type="after" preview={afterPreview} inputRef={afterRef} />
+        <NavButtons onBack={() => setStep(0)} onNext={() => setStep(2)} nextDisabled={!afterPhoto} />
+      </CardContent>
+    </Card>,
+
+    // Step 2: Shop details
+    <Card key="s2">
+      <CardContent className="p-4 space-y-4">
+        <h2 className="text-lg font-bold">Step 3 — Shop Details</h2>
+        {project && (
+          <div className="bg-muted rounded-lg p-3 space-y-1">
+            <p className="font-medium text-sm">{project.name}</p>
+            <div className="flex flex-wrap gap-1.5 mt-1">
+              <span className="text-xs bg-accent px-2 py-0.5 rounded">{project.county}</span>
+              {project.subcounty && <span className="text-xs bg-accent px-2 py-0.5 rounded">{project.subcounty}</span>}
+              {project.ward && <span className="text-xs bg-accent px-2 py-0.5 rounded">{project.ward}</span>}
+              {project.site_name && <span className="text-xs bg-accent px-2 py-0.5 rounded">{project.site_name}</span>}
+              {project.se_name && <span className="text-xs bg-accent px-2 py-0.5 rounded">Supervisor: {project.se_name}</span>}
+              {project.zsm_name && <span className="text-xs bg-accent px-2 py-0.5 rounded">Manager: {project.zsm_name}</span>}
+            </div>
+          </div>
+        )}
+        <div className="space-y-2">
+          <Label className="text-base">Shop Name *</Label>
+          <Input
+            value={shopName}
+            onChange={(e) => { setShopName(e.target.value); setErrors((p) => ({ ...p, shopName: '' })); }}
+            placeholder="e.g. Mama Njeri's Kiosk"
+            className={`h-14 text-lg ${errors.shopName ? 'border-destructive' : ''}`}
+            maxLength={150}
+          />
+          <FieldError field="shopName" />
+        </div>
+        <div className="space-y-2">
+          <Label className="text-base">Location / Town *</Label>
+          <Input
+            value={locationName}
+            onChange={(e) => { setLocationName(e.target.value); setErrors((p) => ({ ...p, locationName: '' })); }}
+            placeholder="e.g. Westlands, Nairobi"
+            className={`h-14 text-lg ${errors.locationName ? 'border-destructive' : ''}`}
+            maxLength={200}
+          />
+          <FieldError field="locationName" />
+        </div>
+        <div className="space-y-2">
+          <Label className="text-base">Owner Phone</Label>
+          <Input
+            value={shopPhone}
+            onChange={(e) => { setShopPhone(e.target.value); setErrors((p) => ({ ...p, shopPhone: '' })); }}
+            placeholder="0712 345 678"
+            className={`h-14 text-lg ${errors.shopPhone ? 'border-destructive' : ''}`}
+            type="tel"
+            inputMode="tel"
+            maxLength={15}
+          />
+          <FieldError field="shopPhone" />
+        </div>
+        <NavButtons
+          onBack={() => setStep(1)}
+          onNext={() => { if (validateStep3()) setStep(3); }}
+          nextDisabled={!shopName || !locationName}
+        />
+      </CardContent>
+    </Card>,
+
+    // Step 3: Dimensions
+    <Card key="s3">
+      <CardContent className="p-4 space-y-4">
+        <h2 className="text-lg font-bold">Step 4 — Dimensions</h2>
+        <p className="text-sm text-muted-foreground">Enter wall measurements in feet</p>
+        <div className="space-y-2">
+          <Label className="text-base">Length (ft) *</Label>
+          <Input
+            value={length}
+            onChange={(e) => { setLength(e.target.value); setErrors((p) => ({ ...p, length: '' })); }}
+            placeholder="e.g. 15"
+            className={`h-14 text-xl font-medium ${errors.length ? 'border-destructive' : ''}`}
+            type="number"
+            inputMode="decimal"
+            min="0.1"
+            max="9999"
+            step="0.1"
+          />
+          <FieldError field="length" />
+        </div>
+        <div className="space-y-2">
+          <Label className="text-base">Height (ft) *</Label>
+          <Input
+            value={height}
+            onChange={(e) => { setHeight(e.target.value); setErrors((p) => ({ ...p, height: '' })); }}
+            placeholder="e.g. 8"
+            className={`h-14 text-xl font-medium ${errors.height ? 'border-destructive' : ''}`}
+            type="number"
+            inputMode="decimal"
+            min="0.1"
+            max="9999"
+            step="0.1"
+          />
+          <FieldError field="height" />
+        </div>
+        <div className="bg-accent rounded-xl p-4 text-center">
+          <p className="text-sm text-muted-foreground mb-1">Calculated Area</p>
+          <p className="text-3xl font-bold text-primary">
+            {sqFeet ? `${sqFeet} sq ft` : '—'}
+          </p>
+        </div>
+        <NavButtons
+          onBack={() => setStep(2)}
+          onNext={() => { if (validateStep4()) setStep(4); }}
+          nextDisabled={!length || !height || parseFloat(length) <= 0 || parseFloat(height) <= 0}
+          nextLabel="Review"
+        />
+      </CardContent>
+    </Card>,
+
+    // Step 4: Review & Submit
+    <Card key="s4">
+      <CardContent className="p-4 space-y-4">
+        <h2 className="text-lg font-bold">Step 5 — Review & Submit</h2>
+        <div className="grid grid-cols-2 gap-2">
+          {beforePreview && (
+            <div className="relative rounded-lg overflow-hidden">
+              <img src={beforePreview} alt="Before" className="aspect-square object-contain bg-muted w-full" />
+              <span className="absolute top-1 left-1 bg-foreground/70 text-background text-[10px] px-1.5 py-0.5 rounded font-medium">BEFORE</span>
+              <GpsOverlay />
+            </div>
+          )}
+          {afterPreview && (
+            <div className="relative rounded-lg overflow-hidden">
+              <img src={afterPreview} alt="After" className="aspect-square object-contain bg-muted w-full" />
+              <span className="absolute top-1 left-1 bg-primary text-primary-foreground text-[10px] px-1.5 py-0.5 rounded font-medium">AFTER</span>
+            </div>
+          )}
+        </div>
+        <div className="bg-muted rounded-xl p-4 space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Shop</span>
+            <span className="font-medium text-foreground">{shopName}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Location</span>
+            <span className="font-medium text-foreground">{locationName}</span>
+          </div>
+          {shopPhone && (
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Phone</span>
+              <span className="font-medium text-foreground">{shopPhone}</span>
+            </div>
+          )}
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Dimensions</span>
+            <span className="font-medium text-foreground">{length} × {height} ft</span>
+          </div>
+          <div className="flex justify-between border-t border-border pt-2">
+            <span className="text-muted-foreground font-medium">Total Area</span>
+            <span className="font-bold text-primary text-base">{sqFeet} sq ft</span>
+          </div>
+          {lat && lng && (
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">GPS</span>
+              <span className="font-mono text-xs text-foreground">{lat.toFixed(5)}, {lng.toFixed(5)}</span>
+            </div>
+          )}
+        </div>
+        <div className="flex gap-3 pt-2">
+          <Button variant="outline" onClick={() => setStep(3)} className="flex-1 h-14 text-base">
+            <ArrowLeft className="w-5 h-5 mr-2" /> Back
+          </Button>
+          <Button onClick={handleSubmit} disabled={submitting} className="flex-1 h-14 text-base">
+            {submitting ? (
+              <Loader2 className="w-5 h-5 animate-spin" />
+            ) : (
+              <>
+                <Check className="w-5 h-5 mr-2" /> Submit
+              </>
+            )}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>,
+  ];
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">New Submission</h1>
+      {/* Progress bar */}
+      <div className="flex gap-1">
+        {STEP_LABELS.map((label, i) => (
+          <div key={i} className="flex-1 space-y-1">
+            <div className={`h-1.5 rounded-full transition-colors ${i <= step ? 'bg-primary' : 'bg-muted'}`} />
+            <p className={`text-[10px] text-center truncate ${i <= step ? 'text-primary font-medium' : 'text-muted-foreground'}`}>
+              {label}
+            </p>
+          </div>
+        ))}
+      </div>
+      {steps[step]}
+    </div>
+  );
+};
+
+export default FieldWorkerSubmit;
