@@ -11,9 +11,9 @@ import { supabase } from '@/integrations/supabase/client';
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     from: vi.fn(() => ({
-      insert: vi.fn(() => ({
-        error: null,
-      })),
+      insert: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'remote-id', entry_number: 1 }, error: null }),
     })),
     storage: {
       from: vi.fn(() => ({
