@@ -13,8 +13,8 @@ export interface FieldWorkerProject {
   subcounty: string | null;
   ward: string | null;
   site_name: string | null;
-  se_name: string | null;
-  zsm_name: string | null;
+  supervisor_name: string | null;
+  manager_name: string | null;
   is_active: boolean;
   created_at: string;
   rate_per_sqft: number | null;
@@ -26,8 +26,8 @@ export const emptyForm = {
   subcounty: '',
   ward: '',
   siteName: '',
-  seName: '',
-  zsmName: '',
+  supervisorName: '',
+  managerName: '',
 };
 
 export type ProjectForm = typeof emptyForm;
@@ -70,8 +70,8 @@ export function useFieldWorkerProjects() {
         subcounty: result.data.subcounty || null,
         ward: result.data.ward || null,
         site_name: result.data.siteName || null,
-        se_name: result.data.seName || null,
-        zsm_name: result.data.zsmName || null,
+        supervisor_name: result.data.supervisorName || null,
+        manager_name: result.data.managerName || null,
       };
 
       if (editingId) {

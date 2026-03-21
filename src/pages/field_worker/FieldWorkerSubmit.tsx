@@ -28,8 +28,8 @@ const FieldWorkerSubmit = () => {
     subcounty: string | null;
     ward: string | null;
     site_name: string | null;
-    se_name: string | null;
-    zsm_name: string | null;
+    supervisor_name: string | null;
+    manager_name: string | null;
   } | null>(null);
 
   // Photos
@@ -43,7 +43,7 @@ const FieldWorkerSubmit = () => {
   // Shop
   const [shopName, setShopName] = useState('');
   const [shopPhone, setShopPhone] = useState('');
-  const [locationName, setLocationName] = useState('');
+  const [siteName, setSiteName] = useState('');
 
   // Dimensions
   const [length, setLength] = useState('');
@@ -84,13 +84,15 @@ const FieldWorkerSubmit = () => {
     if (user && projectId) {
       supabase
         .from('field_worker_projects')
-        .select('id, name, county, subcounty, ward, site_name, se_name, zsm_name')
+        .select('id, name, county, subcounty, ward, site_name, supervisor_name, manager_name')
         .eq('id', projectId)
         .eq('field_worker_id', user.id)
         .maybeSingle()
         .then(({ data }) => {
           if (data) {
             setProject(data as any);
+            // Default site name from project if available
+            if (data.site_name) setSiteName(data.site_name);
           }
         });
     }
@@ -120,16 +122,15 @@ const FieldWorkerSubmit = () => {
     const result = submissionSchema.safeParse({
       shopName,
       shopPhone,
-      locationName,
-      length: 1, // dummy — validated on step 4
+      locationName: siteName, // validation schema uses locationName
+      length: 1, // dummy
       height: 1,
     });
     const fieldErrors = getFieldErrors(result);
-    // Only keep step-3 fields
     const step3Errors: Record<string, string> = {};
     if (fieldErrors.shopName) step3Errors.shopName = fieldErrors.shopName;
     if (fieldErrors.shopPhone) step3Errors.shopPhone = fieldErrors.shopPhone;
-    if (fieldErrors.locationName) step3Errors.locationName = fieldErrors.locationName;
+    if (fieldErrors.locationName) step3Errors.siteName = fieldErrors.locationName;
     setErrors(step3Errors);
     return Object.keys(step3Errors).length === 0;
   };
@@ -138,9 +139,9 @@ const FieldWorkerSubmit = () => {
     const lenNum = parseFloat(length);
     const hNum = parseFloat(height);
     const result = submissionSchema.safeParse({
-      shopName: shopName || 'valid', // already validated
+      shopName: shopName || 'valid',
       shopPhone: '',
-      locationName: locationName || 'valid',
+      locationName: siteName || 'valid',
       length: isNaN(lenNum) ? undefined : lenNum,
       height: isNaN(hNum) ? undefined : hNum,
     });
@@ -159,13 +160,12 @@ const FieldWorkerSubmit = () => {
       return;
     }
 
-    // Final full validation
     const lenNum = parseFloat(length);
     const hNum = parseFloat(height);
     const result = submissionSchema.safeParse({
       shopName,
       shopPhone,
-      locationName,
+      locationName: siteName,
       length: isNaN(lenNum) ? undefined : lenNum,
       height: isNaN(hNum) ? undefined : hNum,
     });
@@ -179,7 +179,6 @@ const FieldWorkerSubmit = () => {
     setSubmitting(true);
 
     try {
-      // Compute next outlet number (max existing + 1) for this project
       const [remoteRes, localRows] = await Promise.all([
         projectId
           ? supabase
@@ -367,8 +366,6 @@ const FieldWorkerSubmit = () => {
               {project.subcounty && <span className="text-xs bg-accent px-2 py-0.5 rounded">{project.subcounty}</span>}
               {project.ward && <span className="text-xs bg-accent px-2 py-0.5 rounded">{project.ward}</span>}
               {project.site_name && <span className="text-xs bg-accent px-2 py-0.5 rounded">{project.site_name}</span>}
-              {project.se_name && <span className="text-xs bg-accent px-2 py-0.5 rounded">Supervisor: {project.se_name}</span>}
-              {project.zsm_name && <span className="text-xs bg-accent px-2 py-0.5 rounded">Manager: {project.zsm_name}</span>}
             </div>
           </div>
         )}
@@ -386,13 +383,13 @@ const FieldWorkerSubmit = () => {
         <div className="space-y-2">
           <Label className="text-base">Site Name *</Label>
           <Input
-            value={locationName}
-            onChange={(e) => { setLocationName(e.target.value); setErrors((p) => ({ ...p, locationName: '' })); }}
-            placeholder="e.g. Westlands, Nairobi"
-            className={`h-14 text-lg ${errors.locationName ? 'border-destructive' : ''}`}
+            value={siteName}
+            onChange={(e) => { setSiteName(e.target.value); setErrors((p) => ({ ...p, siteName: '' })); }}
+            placeholder="e.g. Westlands Mall"
+            className={`h-14 text-lg ${errors.siteName ? 'border-destructive' : ''}`}
             maxLength={200}
           />
-          <FieldError field="locationName" />
+          <FieldError field="siteName" />
         </div>
         <div className="space-y-2">
           <Label className="text-base">Owner Phone</Label>
@@ -410,7 +407,7 @@ const FieldWorkerSubmit = () => {
         <NavButtons
           onBack={() => setStep(1)}
           onNext={() => { if (validateStep3()) setStep(3); }}
-          nextDisabled={!shopName || !locationName}
+          nextDisabled={!shopName || !siteName}
         />
       </CardContent>
     </Card>,
@@ -490,8 +487,8 @@ const FieldWorkerSubmit = () => {
             <span className="font-medium text-foreground">{shopName}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Location</span>
-            <span className="font-medium text-foreground">{locationName}</span>
+            <span className="text-muted-foreground">Site Name</span>
+            <span className="font-medium text-foreground">{siteName}</span>
           </div>
           {shopPhone && (
             <div className="flex justify-between">
