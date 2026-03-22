@@ -56,10 +56,11 @@ const FieldWorkerProjects = () => {
     setForm({
       name: p.name,
       county: p.county || '',
+      subcounty: p.subcounty || '',
       ward: p.ward || '',
       siteName: p.site_name || '',
-      seName: p.se_name || '',
-      zsmName: p.zsm_name || '',
+      supervisorName: p.supervisor_name || '',
+      managerName: p.manager_name || '',
     });
     setShowForm(true);
   };
@@ -98,125 +99,219 @@ const FieldWorkerProjects = () => {
           <p className="text-xs text-muted-foreground">{projects.length}/{MAX_PROJECTS} projects used</p>
         </div>
         <Button size="sm" onClick={openCreate} disabled={projects.length >= MAX_PROJECTS}>
-          <FolderPlus className="w-4 h-4 mr-1.5" />
+          <FolderPlus className="w-4 h-4 mr-2" />
           New
         </Button>
       </div>
 
-      {showForm && (
-        <Card>
-          <CardContent className="p-4 space-y-3">
-            <h2 className="font-semibold text-sm">{editingId ? 'Edit Project' : 'New Project'}</h2>
-            <div className="space-y-1.5">
-              <Label>Project Name *</Label>
-              <Input value={form.name} onChange={(e) => { setField('name', e.target.value); setFormErrors((p) => ({ ...p, name: '' })); }} placeholder="e.g. Safaricom Branding Q1" className={`h-12 ${formErrors.name ? 'border-destructive' : ''}`} maxLength={100} />
-              {formErrors.name && <p className="text-xs text-destructive">{formErrors.name}</p>}
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1.5">
-                <Label>County *</Label>
-                <Input value={form.county} onChange={(e) => { setField('county', e.target.value); setFormErrors((p) => ({ ...p, county: '' })); }} placeholder="e.g. Nairobi" className={`h-12 ${formErrors.county ? 'border-destructive' : ''}`} maxLength={100} />
-                {formErrors.county && <p className="text-xs text-destructive">{formErrors.county}</p>}
+      <div className="grid grid-cols-1 gap-4">
+        {projects.length === 0 ? (
+          <Card className="border-dashed py-12">
+            <CardContent className="flex flex-col items-center justify-center text-center">
+              <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-4">
+                <FolderPlus className="w-6 h-6 text-muted-foreground" />
               </div>
-              <div className="space-y-1.5">
-                <Label>Subcounty</Label>
-                <Input value={form.subcounty} onChange={(e) => setField('subcounty', e.target.value)} placeholder="e.g. Rongai" className="h-12" maxLength={100} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Ward</Label>
-                <Input value={form.ward} onChange={(e) => setField('ward', e.target.value)} placeholder="e.g. Westlands" className="h-12" maxLength={100} />
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1.5">
-                <Label>Site Name</Label>
-                <Input value={form.siteName} onChange={(e) => setField('siteName', e.target.value)} placeholder="e.g. Junction Mall" className="h-12" maxLength={150} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Supervisor Name</Label>
-                <Input value={form.seName} onChange={(e) => setField('seName', e.target.value)} placeholder="e.g. Jane Doe" className="h-12" maxLength={100} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Manager Name</Label>
-                <Input value={form.zsmName} onChange={(e) => setField('zsmName', e.target.value)} placeholder="e.g. John Smith" className="h-12" maxLength={100} />
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <Button onClick={handleSave} disabled={saving || !form.name.trim() || !form.county.trim()} className="flex-1 h-12">
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4 mr-1.5" />}
-                {editingId ? 'Update Project' : 'Create Project'}
+              <h3 className="font-semibold text-lg">No projects yet</h3>
+              <p className="text-sm text-muted-foreground max-w-xs mt-1">
+                Create a project to start tracking your branding jobs and evidence.
+              </p>
+              <Button variant="outline" className="mt-6" onClick={openCreate}>
+                Create New Project
               </Button>
-              <Button variant="outline" className="h-12" onClick={() => { setShowForm(false); setEditingId(null); setForm(emptyForm); }}>
-                Cancel
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {projects.length === 0 && !showForm ? (
-        <Card>
-          <CardContent className="p-8 text-center text-muted-foreground">
-            <FolderPlus className="w-10 h-10 mx-auto mb-2" />
-            <p className="font-medium">No projects yet</p>
-            <p className="text-sm mt-1">Create a project to group your submissions by location</p>
-          </CardContent>
-        </Card>
-      ) : (
-        projects.map((p) => (
-          <Card key={p.id} className={p.is_active ? 'border-primary/50' : ''}>
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1 cursor-pointer" onClick={() => navigate(`/field_worker/projects/${p.id}`)}>
-                  <p className="font-semibold truncate">{p.name}</p>
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    {p.county && <Badge variant="secondary" className="text-[10px]">County: {p.county}</Badge>}
-                    {p.ward && <Badge variant="secondary" className="text-[10px]">Ward: {p.ward}</Badge>}
-                    {p.site_name && <Badge variant="secondary" className="text-[10px]">Site: {p.site_name}</Badge>}
-                    {p.se_name && <Badge variant="secondary" className="text-[10px]">Supervisor: {p.se_name}</Badge>}
-                    {p.zsm_name && <Badge variant="secondary" className="text-[10px]">Manager: {p.zsm_name}</Badge>}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-2">Created {new Date(p.created_at).toLocaleDateString()}</p>
-                </div>
-                <Badge variant={p.is_active ? 'default' : 'secondary'} className="text-[10px] shrink-0">
-                  {p.is_active ? 'In Use' : 'Paused'}
-                </Badge>
-              </div>
-              <div className="flex gap-2 pt-1 border-t border-border">
-                <Button variant={p.is_active ? 'outline' : 'default'} size="sm" className="h-9 flex-1 text-xs" onClick={() => toggleActive(p)}>
-                  <Power className={`w-4 h-4 mr-1.5 ${p.is_active ? 'text-green-500' : ''}`} />
-                  {p.is_active ? 'Pause' : 'Activate'}
-                </Button>
-                <Button variant="outline" size="sm" className="h-9 flex-1 text-xs" onClick={() => openEdit(p)}>
-                  <Pencil className="w-4 h-4 mr-1.5" />Edit
-                </Button>
-                <Button variant="outline" size="sm" className="h-9 flex-1 text-xs" onClick={() => navigate(`/field_worker/projects/${p.id}/budget`)}>
-                  <Wallet className="w-4 h-4 mr-1.5" />Budget
-                </Button>
-                <Button variant="outline" size="sm" className="h-9 text-xs text-destructive hover:text-destructive" onClick={() => setDeleteTarget(p)}>
-                  <Trash2 className="w-4 h-4" />
-                </Button>
-              </div>
             </CardContent>
           </Card>
-        ))
-      )}
+        ) : (
+          projects.map((p) => (
+            <Card key={p.id} className={!p.is_active ? 'opacity-75 grayscale bg-muted/30' : 'border-primary/10 shadow-sm'}>
+              <CardContent className="p-5">
+                <div className="flex justify-between items-start mb-3">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <h3 className="font-bold text-lg leading-none">{p.name}</h3>
+                      {p.is_active ? (
+                        <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-[10px] font-bold uppercase tracking-widest px-1.5 py-0">In Use</Badge>
+                      ) : (
+                        <Badge variant="outline" className="bg-slate-50 text-slate-500 border-slate-200 text-[10px] font-bold uppercase tracking-widest px-1.5 py-0">Paused</Badge>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-mono uppercase text-muted-foreground">
+                      <span>{p.county}</span>
+                      {p.subcounty && <span>• {p.subcounty}</span>}
+                      {p.ward && <span>• {p.ward}</span>}
+                    </div>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openEdit(p)}>
+                      <Pencil className="w-4 h-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(p)}>
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
 
-      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) { setDeleteTarget(null); setDeleteConfirmText(''); } }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete Project</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete <strong>{deleteTarget?.name}</strong>? This permanently deletes the project and all submissions tied to it.
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <div className="p-3 bg-muted/50 rounded-lg">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1">Supervisor</p>
+                    <p className="text-sm font-medium truncate">{p.supervisor_name || 'Not assigned'}</p>
+                  </div>
+                  <div className="p-3 bg-muted/50 rounded-lg">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1">Manager</p>
+                    <p className="text-sm font-medium truncate">{p.manager_name || 'Not assigned'}</p>
+                  </div>
+                </div>
+
+                <div className="flex gap-2 pt-2 border-t">
+                  <Button
+                    className="flex-1 rounded-none h-10 font-bold uppercase tracking-wider text-xs"
+                    onClick={() => navigate(`/field_worker/submit?projectId=${p.id}`)}
+                    disabled={!p.is_active}
+                  >
+                    <Check className="w-4 h-4 mr-2" />
+                    Start Visit
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="flex-1 rounded-none h-10 font-bold uppercase tracking-wider text-xs bg-transparent"
+                    onClick={() => toggleActive(p)}
+                  >
+                    <Power className="w-4 h-4 mr-2" />
+                    {p.is_active ? 'Pause' : 'Activate'}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))
+        )}
+      </div>
+
+      {/* Project Form Dialog */}
+      <Dialog open={showForm} onOpenChange={setShowForm}>
+        <DialogContent className="max-w-md p-0 overflow-hidden border-0 shadow-2xl sm:rounded-none">
+          <DialogHeader className="p-6 bg-primary text-primary-foreground">
+            <DialogTitle className="text-xl font-black uppercase tracking-tighter italic">
+              {editingId ? 'Edit Project' : 'New Project'}
+            </DialogTitle>
+            <DialogDescription className="text-primary-foreground/70 font-mono text-xs uppercase">
+              {editingId ? 'Update project parameters' : 'Initialize a new branding site'}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-1.5">
-            <Label className="text-sm text-muted-foreground">Type <strong>DELETE</strong> to confirm</Label>
-            <Input value={deleteConfirmText} onChange={(e) => setDeleteConfirmText(e.target.value)} placeholder="DELETE" className="h-12" autoFocus />
+          <div className="p-6 space-y-5 bg-background">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Project Name *</Label>
+              <Input
+                value={form.name}
+                onChange={(e) => setField('name', e.target.value)}
+                placeholder="e.g. Safaricom Branding Q1"
+                className="h-12 rounded-none border-2 focus-visible:ring-0 focus-visible:border-primary transition-colors"
+              />
+              {formErrors.name && <p className="text-[10px] font-bold uppercase text-destructive mt-1">{formErrors.name}</p>}
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">County *</Label>
+                <Input
+                  value={form.county}
+                  onChange={(e) => setField('county', e.target.value)}
+                  placeholder="e.g. Nairobi"
+                  className="h-12 rounded-none border-2 focus-visible:ring-0 focus-visible:border-primary transition-colors"
+                />
+                {formErrors.county && <p className="text-[10px] font-bold uppercase text-destructive mt-1">{formErrors.county}</p>}
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Sub-County</Label>
+                <Input
+                  value={form.subcounty}
+                  onChange={(e) => setField('subcounty', e.target.value)}
+                  placeholder="e.g. Westlands"
+                  className="h-12 rounded-none border-2 focus-visible:ring-0 focus-visible:border-primary transition-colors"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Ward</Label>
+                <Input
+                  value={form.ward}
+                  onChange={(e) => setField('ward', e.target.value)}
+                  placeholder="e.g. Highridge"
+                  className="h-12 rounded-none border-2 focus-visible:ring-0 focus-visible:border-primary transition-colors"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Site Name</Label>
+                <Input
+                  value={form.siteName}
+                  onChange={(e) => setField('siteName', e.target.value)}
+                  placeholder="e.g. Westlands Mall"
+                  className="h-12 rounded-none border-2 focus-visible:ring-0 focus-visible:border-primary transition-colors"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 pt-2 border-t">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Supervisor Name</Label>
+                <Input
+                  value={form.supervisorName}
+                  onChange={(e) => setField('supervisorName', e.target.value)}
+                  placeholder="e.g. John Doe"
+                  className="h-12 rounded-none border-2 focus-visible:ring-0 focus-visible:border-primary transition-colors bg-muted/20"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Manager Name</Label>
+                <Input
+                  value={form.managerName}
+                  onChange={(e) => setField('managerName', e.target.value)}
+                  placeholder="e.g. Jane Smith"
+                  className="h-12 rounded-none border-2 focus-visible:ring-0 focus-visible:border-primary transition-colors bg-muted/20"
+                />
+              </div>
+            </div>
           </div>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => { setDeleteTarget(null); setDeleteConfirmText(''); }} disabled={deleting}>Cancel</Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={deleting || deleteConfirmText !== 'DELETE'}>
+          <DialogFooter className="p-6 bg-muted/30 border-t flex flex-row gap-3 sm:justify-end">
+            <Button variant="outline" onClick={() => setShowForm(false)} className="flex-1 rounded-none h-12 uppercase font-bold text-xs tracking-widest">
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={saving} className="flex-1 rounded-none h-12 uppercase font-bold text-xs tracking-widest">
+              {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              {editingId ? 'Update' : 'Initialize'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation */}
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <DialogContent className="sm:rounded-none border-0">
+          <DialogHeader>
+            <DialogTitle className="uppercase font-black tracking-tighter text-destructive">Destroy Project?</DialogTitle>
+            <DialogDescription className="font-mono text-xs uppercase py-2">
+              This will permanently delete <span className="font-bold text-foreground">"{deleteTarget?.name}"</span> and ALL associated evidence and submissions. This action is immutable.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-3">
+            <Label className="text-[10px] font-bold uppercase tracking-widest">Type the project name to confirm:</Label>
+            <Input
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder={deleteTarget?.name}
+              className="h-12 rounded-none border-2 border-destructive/20 focus-visible:border-destructive"
+            />
+          </div>
+          <DialogFooter className="flex flex-row gap-3">
+            <Button variant="outline" onClick={() => setDeleteTarget(null)} className="flex-1 rounded-none uppercase font-bold text-xs tracking-widest">
+              Abort
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDelete}
+              disabled={deleting || deleteConfirmText !== deleteTarget?.name}
+              className="flex-1 rounded-none h-12 uppercase font-bold text-xs tracking-widest"
+            >
               {deleting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
               Delete
             </Button>

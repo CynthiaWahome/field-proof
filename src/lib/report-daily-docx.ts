@@ -118,7 +118,7 @@ const ALL_BORDERS = {
 export async function generateDailyDocx(
   submissions: DailySubmission[],
   _area: string,
-  painterName: string,
+  field_workerName: string,
   dateLabel: string
 ): Promise<Blob> {
   const imageCache = new Map<string, { buf: ArrayBuffer; dims: { width: number; height: number }; type: DocxImageType }>();
@@ -158,7 +158,7 @@ export async function generateDailyDocx(
       rows: [
         new TableRow({
           children: [
-            new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: painterName, bold: true, size: 20, font: 'Arial' })] })] }),
+            new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: field_workerName, bold: true, size: 20, font: 'Arial' })] })] }),
             new TableCell({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: dateLabel, bold: true, size: 20, font: 'Arial' })] })] })
           ]
         }),

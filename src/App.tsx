@@ -27,8 +27,8 @@ import AdminDashboard from "@/pages/dashboard/AdminDashboard";
 import PlaceholderPage from "@/pages/dashboard/PlaceholderPage";
 import SubmissionsPage from "@/pages/dashboard/SubmissionsPage";
 import ApprovalsPage from "@/pages/dashboard/ApprovalsPage";
-import SEApprovalsPage from "@/pages/dashboard/SEApprovalsPage";
-import ZSMApprovalsPage from "@/pages/dashboard/ZSMApprovalsPage";
+import SupervisorApprovalsPage from "@/pages/dashboard/SupervisorApprovalsPage";
+import ManagerApprovalsPage from "@/pages/dashboard/ManagerApprovalsPage";
 import ReportsPage from "@/pages/dashboard/ReportsPage";
 import NotFound from "./pages/NotFound";
 import CheckEmail from "./pages/CheckEmail";
@@ -78,8 +78,8 @@ const AppInner = () => {
         <Route path="submissions" element={<SubmissionsPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="approvals" element={<ApprovalsPage />} />
-        <Route path="approvals/supervisor" element={<SEApprovalsPage />} />
-        <Route path="approvals/manager" element={<ZSMApprovalsPage />} />
+        <Route path="approvals/supervisor" element={<SupervisorApprovalsPage />} />
+        <Route path="approvals/manager" element={<ManagerApprovalsPage />} />
         <Route path="flags" element={<PlaceholderPage title="Flags" description="Review flagged submissions." />} />
       </Route>
 
