@@ -1,0 +1,10 @@
+# Force GitHub to recognize the project as TypeScript
+*.tsx linguist-language=TypeScript
+*.ts linguist-language=TypeScript
+*.css linguist-language=CSS
+*.html linguist-language=HTML
+
+# Ignore vendor/dependency folders from statistics
+node_modules/* linguist-vendored
+dist/* linguist-vendored
+.vite/* linguist-vendored
