@@ -1,5 +1,6 @@
 import { db, OfflineSubmission } from './db';
 import { supabase } from '@/integrations/supabase/client';
+import { compressPhoto } from './image';
 
 const SYNC_TIMEOUT_MS = 45000;
 
@@ -28,6 +29,13 @@ export async function hashBlob(blob: Blob): Promise<string> {
 }
 
 // ---- Photo upload ----
+async function ensureCompressed(blob: Blob): Promise<Blob> {
+  if (blob.size <= 260_000) return blob;
+  console.log('Sync safety net: Compressing large blob', (blob.size / 1024 / 1024).toFixed(2), 'MB');
+  const compressed = (await compressPhoto(blob)) as Blob;
+  return compressed instanceof Blob ? compressed : new Blob([compressed], { type: compressed.type });
+}
+
 async function uploadPhoto(blob: Blob, field_workerId: string, filename: string): Promise<string> {
   const path = `${field_workerId}/${Date.now()}_${filename}`;
   const { error } = await withTimeout(
@@ -53,14 +61,16 @@ async function syncSubmission(item: OfflineSubmission) {
       if (!(item.before_photo_blob instanceof Blob)) {
         throw new Error('Before photo is corrupted in offline storage. Please re-capture and submit again.');
       }
-      before_photo_url = await uploadPhoto(item.before_photo_blob, item.field_worker_id, 'before.jpg');
+      const safeBlob = await ensureCompressed(item.before_photo_blob);
+      before_photo_url = await uploadPhoto(safeBlob, item.field_worker_id, 'before.jpg');
     }
 
     if (item.after_photo_blob) {
       if (!(item.after_photo_blob instanceof Blob)) {
         throw new Error('After photo is corrupted in offline storage. Please re-capture and submit again.');
       }
-      after_photo_url = await uploadPhoto(item.after_photo_blob, item.field_worker_id, 'after.jpg');
+      const safeBlob = await ensureCompressed(item.after_photo_blob);
+      after_photo_url = await uploadPhoto(safeBlob, item.field_worker_id, 'after.jpg');
     }
 
     const insertData: Record<string, any> = {
@@ -173,6 +183,18 @@ export function startAutoSync() {
 }
 
 // ---- Counts / status ----
+export async function getPendingStats() {
+  const pending = await db.submissions.where('status').anyOf(['queued', 'failed', 'syncing']).toArray();
+  const count = pending.length;
+  let totalBytes = 0;
+  pending.forEach(sub => {
+    if (sub.before_photo_blob) totalBytes += sub.before_photo_blob.size;
+    if (sub.after_photo_blob) totalBytes += sub.after_photo_blob.size;
+  });
+  const mb = (totalBytes / (1024 * 1024)).toFixed(1);
+  return { count, mb };
+}
+
 export async function getPendingCount(): Promise<number> {
   return db.submissions.where('status').anyOf(['queued', 'failed', 'syncing']).count();
 }
