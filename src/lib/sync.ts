@@ -79,20 +79,20 @@ async function syncSubmission(item: OfflineSubmission) {
 
     const insertData: Record<string, any> = {
       field_worker_id: item.field_worker_id,
-      shop_name: item.shop_name,
-      shop_phone: item.shop_phone,
-      sq_feet: item.sq_feet,
-      length_ft: item.length_ft,
-      height_ft: item.height_ft,
-      before_photo_url,
-      after_photo_url,
-      before_photo_hash,
-      after_photo_hash,
-      latitude: item.latitude,
-      longitude: item.longitude,
-      captured_at: item.captured_at,
-      entry_number: item.entry_number,
-      status: 'submitted',
+      shop_name: item.shop_name || null,
+      shop_phone: item.shop_phone || null,
+      sq_feet: item.sq_feet || null,
+      length_ft: item.length_ft || null,
+      height_ft: item.height_ft || null,
+      before_photo_url: before_photo_url || null,
+      after_photo_url: after_photo_url || null,
+      before_photo_hash: before_photo_hash || null,
+      after_photo_hash: after_photo_hash || null,
+      latitude: item.latitude || null,
+      longitude: item.longitude || null,
+      captured_at: item.captured_at || null,
+      entry_number: item.entry_number || 1,
+      status: 'pending',
       submitted_at: new Date().toISOString(),
     };
 
@@ -102,6 +102,11 @@ async function syncSubmission(item: OfflineSubmission) {
 
     if (item.field_worker_project_id) {
       insertData.field_worker_project_id = item.field_worker_project_id;
+    }
+
+    // Only add photo_url if it exists in the table (legacy column)
+    if (before_photo_url) {
+      insertData.photo_url = before_photo_url;
     }
 
     const doInsert = async (payload: Record<string, any>) =>
