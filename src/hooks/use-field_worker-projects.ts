@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/auth';
 import { toast } from 'sonner';
 import { projectSchema, getFieldErrors } from '@/lib/validation';
 
-export const MAX_PROJECTS = 3;
+export const MAX_PROJECTS = 10;
 
 export interface FieldWorkerProject {
   id: string;
