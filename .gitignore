@@ -33,3 +33,4 @@ pnpm-debug.log*
 
 # Testing
 /coverage
+\n# TypeScript incremental build cache\n*.tsbuildinfo

@@ -14,8 +14,8 @@ vi.mock('@/hooks/use-field_worker-projects', () => ({
     subcounty: '',
     ward: '',
     siteName: '',
-    seName: '',
-    zsmName: '',
+    supervisorName: '',
+    managerName: '',
   },
 }));
 
@@ -67,6 +67,7 @@ describe('FieldWorkerProjects', () => {
         { id: 'p1', name: 'Project X', county: 'Nairobi', is_active: true, created_at: new Date().toISOString() }
       ],
       loading: false,
+      formErrors: {},
       loadProjects: mockLoadProjects,
       toggleActive: mockToggleActive,
     });
@@ -86,6 +87,7 @@ describe('FieldWorkerProjects', () => {
     (useFieldWorkerProjects as any).mockReturnValue({
       projects: [project],
       loading: false,
+      formErrors: {},
       loadProjects: mockLoadProjects,
       toggleActive: mockToggleActive,
     });
@@ -109,7 +111,8 @@ describe('FieldWorkerProjects', () => {
       </MemoryRouter>
     );
 
-    const newBtn = screen.getByRole('button', { name: /New/i });
+    // Use getAllByRole because there might be multiple "New" or "Create New Project" buttons
+    const newBtn = screen.getAllByRole('button', { name: /New/i })[0];
     fireEvent.click(newBtn);
 
     expect(screen.getByText('New Project')).toBeInTheDocument();
