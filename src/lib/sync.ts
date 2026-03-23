@@ -38,12 +38,16 @@ async function ensureCompressed(blob: Blob): Promise<Blob> {
 
 async function uploadPhoto(blob: Blob, field_workerId: string, filename: string): Promise<string> {
   const path = `${field_workerId}/${Date.now()}_${filename}`;
-  const { error } = await withTimeout(
+  console.log('Uploading photo to Supabase Storage:', { path, blobSize: blob.size, blobType: blob.type });
+  const { data, error } = await withTimeout(
     supabase.storage.from('photos').upload(path, blob, { contentType: blob.type })
   );
-  if (error) throw error;
-  const { data } = supabase.storage.from('photos').getPublicUrl(path);
-  return data.publicUrl;
+  if (error) {
+    console.error('Supabase Storage upload error:', error);
+    throw error;
+  }
+  const { data: urlData } = supabase.storage.from('photos').getPublicUrl(path);
+  return urlData.publicUrl;
 }
 
 // ---- Sync one submission ----
@@ -77,7 +81,6 @@ async function syncSubmission(item: OfflineSubmission) {
       field_worker_id: item.field_worker_id,
       shop_name: item.shop_name,
       shop_phone: item.shop_phone,
-      location_name: item.location_name,
       sq_feet: item.sq_feet,
       length_ft: item.length_ft,
       height_ft: item.height_ft,
