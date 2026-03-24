@@ -29,8 +29,8 @@ const FieldWorkerSubmit = () => {
     subcounty: string | null;
     ward: string | null;
     site_name: string | null;
-    supervisor_name: string | null;
-    manager_name: string | null;
+    se_name: string | null;
+    zsm_name: string | null;
   } | null>(null);
 
   // Photos
@@ -89,7 +89,7 @@ const FieldWorkerSubmit = () => {
     if (user && projectId) {
       supabase
         .from('field_worker_projects')
-        .select('id, name, county, subcounty, ward, site_name, supervisor_name, manager_name')
+        .select('id, name, county, subcounty, ward, site_name, se_name, zsm_name')
         .eq('id', projectId)
         .eq('field_worker_id', user.id)
         .maybeSingle()
