@@ -1,13 +1,15 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Wifi, WifiOff, CloudUpload, AlertTriangle, Loader2 } from 'lucide-react';
-import { getSyncStatus, syncAllPending, onSyncChange } from '@/lib/sync';
+import { getSyncStatus, getPendingStats, syncAllPending, onSyncChange } from '@/lib/sync';
 
 const SyncBadge = () => {
   const [online, setOnline] = useState(navigator.onLine);
   const [status, setStatus] = useState({ queued: 0, syncing: 0, synced: 0, failed: 0, isSyncing: false });
+  const [stats, setStats] = useState({ count: 0, mb: '0.0' });
 
   const refresh = useCallback(() => {
     getSyncStatus().then(setStatus);
+    getPendingStats().then(setStats);
   }, []);
 
   useEffect(() => {
@@ -47,7 +49,7 @@ const SyncBadge = () => {
     : status.failed > 0
     ? `${status.failed} failed`
     : pending > 0
-    ? `${pending} pending`
+    ? `${pending} queued · ${stats.mb}MB`
     : null; // online + synced = icon only
 
   return (
