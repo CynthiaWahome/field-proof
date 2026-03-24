@@ -7,11 +7,7 @@ export interface OfflineSubmission {
   field_worker_project_id?: string;
   field_worker_id: string;
   shop_name: string;
-  shop_phone: string;
-  county: string;
-  sub_county: string;
-  ward: string;
-  site_name: string;
+  shop_phone?: string;
   length_ft: number;
   height_ft: number;
   sq_feet: number;

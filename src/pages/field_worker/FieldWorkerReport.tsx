@@ -41,7 +41,6 @@ interface Submission {
   id: string;
   shop_name: string;
   shop_phone: string | null;
-  location_name: string | null;
   sq_feet: number;
   length_ft: number | null;
   height_ft: number | null;
@@ -92,8 +91,8 @@ const FieldWorkerReport = () => {
   const [projectSubcounty, setProjectSubcounty] = useState('');
   const [projectWard, setProjectWard] = useState('');
   const [projectSiteName, setProjectSiteName] = useState('');
-  const [projectSeName, setProjectSeName] = useState('');
-  const [projectZsmName, setProjectZsmName] = useState('');
+  const [projectSupervisorName, setProjectSupervisorName] = useState('');
+  const [projectManagerName, setProjectManagerName] = useState('');
   const [confirmReportOpen, setConfirmReportOpen] = useState(false);
   const [confirmCounty, setConfirmCounty] = useState('');
   const [confirmSubcounty, setConfirmSubcounty] = useState('');
@@ -213,8 +212,8 @@ const FieldWorkerReport = () => {
       setProjectSubcounty(proj?.subcounty || '');
       setProjectWard(proj?.ward || '');
       setProjectSiteName(proj?.site_name || '');
-      setProjectSeName(proj?.se_name || '');
-      setProjectZsmName(proj?.zsm_name || '');
+      setProjectSupervisorName(proj?.supervisor_name || '');
+      setProjectManagerName(proj?.manager_name || '');
       setProjectLoaded(true);
     });
   }, [user, refreshKey]);
@@ -227,7 +226,7 @@ const FieldWorkerReport = () => {
 
     let remoteQuery = supabase
       .from('submissions')
-      .select('id, shop_name, shop_phone, location_name, sq_feet, length_ft, height_ft, latitude, longitude, before_photo_url, after_photo_url, created_at, status, entry_number')
+      .select('id, shop_name, shop_phone, sq_feet, length_ft, height_ft, latitude, longitude, before_photo_url, after_photo_url, created_at, status, entry_number')
       .eq('field_worker_id', user.id)
       .gte('created_at', rangeStart.toISOString())
       .lte('created_at', rangeEnd.toISOString())
@@ -254,7 +253,6 @@ const FieldWorkerReport = () => {
             id: `local-${row.localId}`,
             shop_name: row.shop_name,
             shop_phone: null,
-            location_name: row.location_name,
             sq_feet: row.sq_feet,
             length_ft: row.length_ft,
             height_ft: row.height_ft,
@@ -540,7 +538,7 @@ const FieldWorkerReport = () => {
     const tableData = submissions.map((s) => [
       String(s.entry_number), s.shop_name, s.shop_phone || '—',
       `${Math.round(Number(s.sq_feet))}`,
-      s.location_name || '—',
+      [projectCounty, projectSubcounty, projectWard, projectSiteName].filter(Boolean).join(' - ') || '—',
       s.latitude !== null && s.longitude !== null ? `${s.latitude.toFixed(4)}, ${s.longitude.toFixed(4)}` : '—',
       s.status, new Date(s.created_at).toLocaleDateString(),
     ]);
@@ -582,7 +580,7 @@ const FieldWorkerReport = () => {
 
     doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Name: ${projectSeName || '___________________'}`, leftX, sigY + 10);
+    doc.text(`Name: ${projectSupervisorName || '___________________'}`, leftX, sigY + 10);
     doc.text('Signature:', leftX, sigY + 20);
     doc.setDrawColor(160);
     doc.setLineDashPattern([2, 2], 0);
@@ -600,7 +598,7 @@ const FieldWorkerReport = () => {
 
     doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Name: ${projectZsmName || '___________________'}`, rightX, sigY + 10);
+    doc.text(`Name: ${projectManagerName || '___________________'}`, rightX, sigY + 10);
     doc.text('Signature:', rightX, sigY + 20);
     doc.setDrawColor(160);
     doc.setLineDashPattern([2, 2], 0);
@@ -618,7 +616,7 @@ const FieldWorkerReport = () => {
       blob: doc.output('blob'),
       fileName: `Weekly_Branding_Report_${format(weekStart, 'yyyy-MM-dd')}.pdf`,
     };
-  }, [submissions, field_workerName, rangeLabel, totalSqFt, weekStart, projectCounty, projectSubcounty, projectWard, projectSiteName, projectSeName, projectZsmName]);
+  }, [submissions, field_workerName, rangeLabel, totalSqFt, weekStart, projectCounty, projectSubcounty, projectWard, projectSiteName, projectSupervisorName, projectManagerName]);
 
   const buildWeeklyPptx = useCallback(async (): Promise<{ blob: Blob; fileName: string }> => {
     const blob = await generatePhotoPptx(submissions, field_workerName, rangeLabel);
@@ -689,7 +687,6 @@ const FieldWorkerReport = () => {
         sq_feet: s.sq_feet,
         latitude: s.latitude,
         longitude: s.longitude,
-        location_name: s.location_name,
         before_photo_url: s.before_photo_url,
         after_photo_url: s.after_photo_url,
       }));
@@ -1103,7 +1100,7 @@ const FieldWorkerReport = () => {
                         </div>
                         <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
                           <div><span className="text-muted-foreground font-bold">Phone:</span> {s.shop_phone || '—'}</div>
-                          <div><span className="text-muted-foreground font-bold">Location:</span> {s.location_name || '—'}</div>
+                          <div><span className="text-muted-foreground font-bold">Location:</span> {[projectCounty, projectSubcounty, projectWard, projectSiteName].filter(Boolean).join(' - ') || '—'}</div>
                           <div><span className="text-muted-foreground font-bold">Sq Ft:</span> {s.length_ft && s.height_ft ? `${s.length_ft} by ${s.height_ft}` : Math.round(Number(s.sq_feet))}</div>
                           <div><span className="text-muted-foreground font-bold">Co-ords:</span> {s.latitude !== null && s.longitude !== null ? `${s.latitude.toFixed(4)}, ${s.longitude.toFixed(4)}` : '—'}</div>
                         </div>
@@ -1139,13 +1136,13 @@ const FieldWorkerReport = () => {
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                           <h4 className="font-bold text-sm border-b pb-1">Sales Executive</h4>
-                          <p className="text-sm"><span className="text-muted-foreground font-bold">Name:</span> {projectSeName || <span className="italic text-destructive/60">Not set</span>}</p>
+                          <p className="text-sm"><span className="text-muted-foreground font-bold">Name:</span> {projectSupervisorName || <span className="italic text-destructive/60">Not set</span>}</p>
                           <p className="text-sm"><span className="text-muted-foreground font-bold">Signature:</span> <span className="inline-block w-20 border-b border-dashed border-muted-foreground/40">&nbsp;</span></p>
                           <p className="text-sm"><span className="text-muted-foreground font-bold">Date:</span> <span className="inline-block w-20 border-b border-dashed border-muted-foreground/40">&nbsp;</span></p>
                         </div>
                         <div className="space-y-2">
                           <h4 className="font-bold text-sm border-b pb-1">Zonal Sales Manager</h4>
-                          <p className="text-sm"><span className="text-muted-foreground font-bold">Name:</span> {projectZsmName || <span className="italic text-destructive/60">Not set</span>}</p>
+                          <p className="text-sm"><span className="text-muted-foreground font-bold">Name:</span> {projectManagerName || <span className="italic text-destructive/60">Not set</span>}</p>
                           <p className="text-sm"><span className="text-muted-foreground font-bold">Signature:</span> <span className="inline-block w-20 border-b border-dashed border-muted-foreground/40">&nbsp;</span></p>
                           <p className="text-sm"><span className="text-muted-foreground font-bold">Date:</span> <span className="inline-block w-20 border-b border-dashed border-muted-foreground/40">&nbsp;</span></p>
                         </div>

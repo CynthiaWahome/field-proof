@@ -17,16 +17,24 @@ ALTER TABLE public.allocations ENABLE ROW LEVEL SECURITY;
 -- 2. SUBMISSIONS
 CREATE TABLE public.submissions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  allocation_id UUID REFERENCES public.allocations(id) ON DELETE CASCADE NOT NULL,
+  allocation_id UUID REFERENCES public.allocations(id) ON DELETE CASCADE,
+  field_worker_project_id UUID REFERENCES public.field_worker_projects(id) ON DELETE SET NULL,
   field_worker_id UUID REFERENCES auth.users(id) NOT NULL,
-  photo_url TEXT NOT NULL,
+  photo_url TEXT,
   before_photo_url TEXT,
   after_photo_url TEXT,
+  shop_name TEXT,
+  shop_phone TEXT,
+  sq_feet NUMERIC(10,2),
+  length_ft NUMERIC(10,2),
+  height_ft NUMERIC(10,2),
   latitude DOUBLE PRECISION,
   longitude DOUBLE PRECISION,
   notes TEXT,
   status TEXT NOT NULL DEFAULT 'pending',
   entry_number INTEGER DEFAULT 1,
+  captured_at TIMESTAMPTZ,
+  submitted_at TIMESTAMPTZ,
   reviewed_by UUID REFERENCES auth.users(id),
   reviewed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -69,3 +77,10 @@ CREATE POLICY "Workers see own allocations" ON public.allocations FOR SELECT USI
 CREATE POLICY "Workers manage own submissions" ON public.submissions FOR ALL USING (auth.uid() = field_worker_id);
 CREATE POLICY "Reviewer read access" ON public.submissions FOR SELECT USING (public.has_role(auth.uid(), 'supervisor') OR public.has_role(auth.uid(), 'manager'));
 CREATE POLICY "Reports read access" ON public.weekly_reports FOR SELECT TO authenticated USING (true);
+
+-- 6. STORAGE BUCKET
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('photos', 'photos', true, 10485760, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'])
+ON CONFLICT (id) DO NOTHING;
+
+GRANT ALL ON storage.objects TO authenticated, anon, service_role;

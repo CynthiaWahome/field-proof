@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   user_id     UUID        REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL UNIQUE,
   first_name  TEXT        NOT NULL,
   last_name   TEXT,
+  full_name   TEXT,
   nickname    TEXT,
   phone       TEXT,
   avatar_url  TEXT,

@@ -24,7 +24,6 @@ export interface DailySubmission {
   sq_feet: number;
   latitude: number | null;
   longitude: number | null;
-  location_name: string | null;
   before_photo_url: string | null;
   after_photo_url: string | null;
 }
@@ -185,7 +184,7 @@ export async function generateDailyDocx(
     const sqFt = s.length_ft && s.height_ft ? `${s.length_ft} by ${s.height_ft}` : `${Math.round(Number(s.sq_feet || 0))}`;
 
     const coordsStr = s.latitude !== null && s.longitude !== null ? `${s.latitude.toFixed(4)}, ${s.longitude.toFixed(4)}` : '';
-    const locName = s.location_name || '—';
+    const locName = _area || '—';
 
     const before = s.before_photo_url ? imageCache.get(s.before_photo_url) : null;
     const after = s.after_photo_url ? imageCache.get(s.after_photo_url) : null;
