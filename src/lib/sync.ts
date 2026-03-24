@@ -1,7 +1,8 @@
 import { db, OfflineSubmission } from './db';
 import { supabase } from '@/integrations/supabase/client';
 import { compressPhoto } from './image';
-import { SYNC_TIMEOUT_MS } from './constants';
+
+const SYNC_TIMEOUT_MS = 45000;
 
 const withTimeout = async <T>(promiseLike: PromiseLike<T>, timeoutMs = SYNC_TIMEOUT_MS): Promise<T> => {
   let timeoutId: number | undefined;

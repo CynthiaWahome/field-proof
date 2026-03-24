@@ -26,9 +26,12 @@ const BottomNav = () => {
         .eq('field_worker_id', user.id)
         .eq('is_active', true)
         .maybeSingle();
-      if (data) setActiveProjectId(data.id);
+      setActiveProjectId(data?.id || null);
     };
     fetchActiveProject();
+    
+    const interval = setInterval(fetchActiveProject, 3000);
+    return () => clearInterval(interval);
   }, [user]);
 
   return (

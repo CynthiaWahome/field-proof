@@ -7,8 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useNavigate } from 'react-router-dom';
-import { getPendingCount } from '@/lib/sync';
-import SyncBadge from '@/components/SyncBadge';
+import { getPendingStats } from '@/lib/sync';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import {
@@ -27,8 +26,8 @@ interface FieldWorkerProject {
   subcounty: string | null;
   ward: string | null;
   site_name: string | null;
-  se_name: string | null;
-  zsm_name: string | null;
+  supervisor_name: string | null;
+  manager_name: string | null;
   is_active: boolean;
   created_at: string;
   submission_count: number;
@@ -42,6 +41,7 @@ const FieldWorkerDashboard = () => {
   const [todayCount, setTodayCount] = useState(0);
   const [weeklySqFt, setWeeklySqFt] = useState(0);
   const [pending, setPending] = useState(0);
+  const [pendingMb, setPendingMb] = useState('0.0');
   const [field_workerName, setFieldWorkerName] = useState('');
 
   // Create project form
@@ -51,8 +51,8 @@ const FieldWorkerDashboard = () => {
   const [subcounty, setSubcounty] = useState('');
   const [ward, setWard] = useState('');
   const [siteName, setSiteName] = useState('');
-  const [seName, setSeName] = useState('');
-  const [zsmName, setZsmName] = useState('');
+  const [supervisorName, setSupervisorName] = useState('');
+  const [managerName, setManagerName] = useState('');
   const [saving, setSaving] = useState(false);
 
   const loadProjects = useCallback(async () => {
@@ -87,7 +87,10 @@ const FieldWorkerDashboard = () => {
   }, [user]);
 
   useEffect(() => {
-    getPendingCount().then(setPending);
+    getPendingStats().then(s => {
+      setPending(s.count);
+      setPendingMb(s.mb);
+    });
 
     if (user) {
       supabase
@@ -136,8 +139,8 @@ const FieldWorkerDashboard = () => {
     setCounty((p as any).county || '');
     setWard((p as any).ward || '');
     setSiteName((p as any).site_name || '');
-    setSeName(p.se_name || '');
-    setZsmName(p.zsm_name || '');
+    setSupervisorName(p.supervisor_name || '');
+    setManagerName(p.manager_name || '');
     setShowForm(true);
   };
 
@@ -151,8 +154,8 @@ const FieldWorkerDashboard = () => {
         subcounty: subcounty.trim() || null,
         ward: ward.trim() || null,
         site_name: siteName.trim() || null,
-        se_name: seName.trim() || null,
-        zsm_name: zsmName.trim() || null,
+        supervisor_name: supervisorName.trim() || null,
+        manager_name: managerName.trim() || null,
       };
 
       if (editingId) {
@@ -167,7 +170,7 @@ const FieldWorkerDashboard = () => {
         if (error) throw error;
         toast.success('Project created!');
       }
-      setName(''); setCounty(''); setSubcounty(''); setWard(''); setSiteName(''); setSeName(''); setZsmName('');
+      setName(''); setCounty(''); setSubcounty(''); setWard(''); setSiteName(''); setSupervisorName(''); setManagerName('');
       setEditingId(null);
       setShowForm(false);
       loadProjects();
@@ -219,7 +222,7 @@ const FieldWorkerDashboard = () => {
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">Your projects & progress</p>
         </div>
-        <SyncBadge />
+
       </div>
 
       {/* Compact stats row */}
@@ -235,13 +238,16 @@ const FieldWorkerDashboard = () => {
           <p className="text-[10px] text-muted-foreground">Weekly Sq Ft</p>
         </div>
         <div className="stat-card text-center">
-          <p className="text-lg font-bold">{pending}</p>
+          <p className="text-lg font-bold">
+            {pending}
+            {pending > 0 && <span className="text-xs font-normal text-muted-foreground ml-1">({pendingMb}MB)</span>}
+          </p>
           <p className="text-[10px] text-muted-foreground">Pending Sync</p>
         </div>
       </div>
 
       {/* Create Project Button */}
-      <Button onClick={() => { setShowForm(!showForm); setEditingId(null); setName(''); setCounty(''); setWard(''); setSiteName(''); setSeName(''); setZsmName(''); }} className="w-full h-12 text-base font-semibold">
+      <Button onClick={() => { setShowForm(!showForm); setEditingId(null); setName(''); setCounty(''); setWard(''); setSiteName(''); setSupervisorName(''); setManagerName(''); }} className="w-full h-12 text-base font-semibold">
         <FolderPlus className="w-5 h-5 mr-2" />
         {showForm ? 'Cancel' : 'Create New Project'}
       </Button>
@@ -276,13 +282,13 @@ const FieldWorkerDashboard = () => {
               </div>
               <div className="space-y-1.5">
                 <Label>Supervisor Name</Label>
-                <Input value={seName} onChange={(e) => setSeName(e.target.value)} placeholder="e.g. Jane Doe" className="h-12" />
+                <Input value={supervisorName} onChange={(e) => setSupervisorName(e.target.value)} placeholder="e.g. Jane Doe" className="h-12" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Manager Name</Label>
-                <Input value={zsmName} onChange={(e) => setZsmName(e.target.value)} placeholder="e.g. John Smith" className="h-12" />
+                <Input value={managerName} onChange={(e) => setManagerName(e.target.value)} placeholder="e.g. John Smith" className="h-12" />
               </div>
             </div>
             <Button onClick={handleSave} disabled={saving || !name.trim() || !county.trim()} className="w-full h-12">
@@ -331,8 +337,8 @@ const FieldWorkerDashboard = () => {
                     {p.subcounty && <Badge variant="secondary" className="text-[10px]">Subcounty: {p.subcounty}</Badge>}
                     {p.ward && <Badge variant="secondary" className="text-[10px]">Ward: {p.ward}</Badge>}
                     {p.site_name && <Badge variant="secondary" className="text-[10px]">Site: {p.site_name}</Badge>}
-                    {p.se_name && <Badge variant="secondary" className="text-[10px]">Supervisor: {p.se_name}</Badge>}
-                    {p.zsm_name && <Badge variant="secondary" className="text-[10px]">Manager: {p.zsm_name}</Badge>}
+                    {p.supervisor_name && <Badge variant="secondary" className="text-[10px]">Supervisor: {p.supervisor_name}</Badge>}
+                    {p.manager_name && <Badge variant="secondary" className="text-[10px]">Manager: {p.manager_name}</Badge>}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1.5">
                     {p.submission_count} {p.submission_count === 1 ? 'entry' : 'entries'}

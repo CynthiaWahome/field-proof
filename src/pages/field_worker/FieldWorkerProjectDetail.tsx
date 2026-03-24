@@ -40,8 +40,8 @@ interface ProjectInfo {
   subcounty: string | null;
   ward: string | null;
   site_name: string | null;
-  se_name: string | null;
-  zsm_name: string | null;
+  supervisor_name: string | null;
+  manager_name: string | null;
   is_active: boolean;
 }
 
@@ -98,7 +98,7 @@ const FieldWorkerProjectDetail = () => {
 
   const [subPage, setSubPage] = useState(0);
   const [editing, setEditing] = useState(false);
-  const [editForm, setEditForm] = useState({ name: '', county: '', subcounty: '', ward: '', site_name: '', se_name: '', zsm_name: '' });
+  const [editForm, setEditForm] = useState({ name: '', county: '', subcounty: '', ward: '', site_name: '', supervisor_name: '', manager_name: '' });
   const [saving, setSaving] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -202,8 +202,8 @@ const FieldWorkerProjectDetail = () => {
       subcounty: project.subcounty || '',
       ward: project.ward || '',
       site_name: project.site_name || '',
-      se_name: project.se_name || '',
-      zsm_name: project.zsm_name || '',
+      supervisor_name: project.supervisor_name || '',
+      manager_name: project.manager_name || '',
     });
     setEditing(true);
   };
@@ -220,8 +220,8 @@ const FieldWorkerProjectDetail = () => {
       subcounty: editForm.subcounty.trim() || null,
       ward: editForm.ward.trim() || null,
       site_name: editForm.site_name.trim() || null,
-      se_name: editForm.se_name.trim() || null,
-      zsm_name: editForm.zsm_name.trim() || null,
+      supervisor_name: editForm.supervisor_name.trim() || null,
+      manager_name: editForm.manager_name.trim() || null,
     }).eq('id', projectId);
     setSaving(false);
     if (error) {
@@ -282,11 +282,11 @@ const FieldWorkerProjectDetail = () => {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <Label htmlFor="edit-supervisor" className="text-xs">Supervisor Name</Label>
-                  <Input id="edit-supervisor" value={editForm.se_name} onChange={(e) => setEditForm(f => ({ ...f, se_name: e.target.value }))} />
+                  <Input id="edit-supervisor" value={editForm.supervisor_name} onChange={(e) => setEditForm(f => ({ ...f, supervisor_name: e.target.value }))} />
                 </div>
                 <div>
                   <Label htmlFor="edit-manager" className="text-xs">Manager Name</Label>
-                  <Input id="edit-manager" value={editForm.zsm_name} onChange={(e) => setEditForm(f => ({ ...f, zsm_name: e.target.value }))} />
+                  <Input id="edit-manager" value={editForm.manager_name} onChange={(e) => setEditForm(f => ({ ...f, manager_name: e.target.value }))} />
                 </div>
               </div>
               <div className="flex gap-2 pt-1">
@@ -320,8 +320,8 @@ const FieldWorkerProjectDetail = () => {
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5 mt-2">
-                {project.se_name && <Badge variant="secondary" className="text-[10px]">Supervisor: {project.se_name}</Badge>}
-                {project.zsm_name && <Badge variant="secondary" className="text-[10px]">Manager: {project.zsm_name}</Badge>}
+                {project.supervisor_name && <Badge variant="secondary" className="text-[10px]">Supervisor: {project.supervisor_name}</Badge>}
+                {project.manager_name && <Badge variant="secondary" className="text-[10px]">Manager: {project.manager_name}</Badge>}
               </div>
             </>
           )}

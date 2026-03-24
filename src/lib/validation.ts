@@ -59,7 +59,6 @@ export function validatePhoto(file: File): string | null {
 export const submissionSchema = z.object({
   shopName: requiredName('Shop name', 150),
   shopPhone: phoneSchema,
-  locationName: requiredName('Location', 200),
   length: positiveDimension('Length'),
   height: positiveDimension('Height'),
 });
@@ -70,8 +69,8 @@ export const projectSchema = z.object({
   subcounty: optionalName('Subcounty', 100),
   ward: optionalName('Ward', 100),
   siteName: optionalName('Site name', 150),
-  seName: optionalName('Supervisor name', 100),
-  zsmName: optionalName('Manager name', 100),
+  supervisorName: optionalName('Supervisor name', 100),
+  managerName: optionalName('Manager name', 100),
 });
 
 export const profileSchema = z.object({

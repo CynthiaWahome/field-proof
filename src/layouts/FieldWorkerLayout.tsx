@@ -2,7 +2,7 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { LogOut, ChevronLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import BottomNav from '@/components/BottomNav';
-import SyncBadge from '@/components/SyncBadge';
+
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/lib/auth';
@@ -66,7 +66,7 @@ const FieldWorkerLayout = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <SyncBadge />
+
             <Button variant="outline" size="sm" onClick={handleLogout}>
               <LogOut className="w-4 h-4 mr-2" />
               Logout

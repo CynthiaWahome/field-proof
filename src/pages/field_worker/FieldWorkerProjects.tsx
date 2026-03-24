@@ -17,7 +17,6 @@ import { FolderPlus, Loader2, Check, Pencil, Trash2, Power, Wallet } from 'lucid
 import { toast } from 'sonner';
 import {
   useFieldWorkerProjects,
-  MAX_PROJECTS,
   FieldWorkerProject,
   emptyForm,
   ProjectForm,
@@ -42,10 +41,6 @@ const FieldWorkerProjects = () => {
   useEffect(() => { loadProjects(); }, [loadProjects]);
 
   const openCreate = () => {
-    if (projects.length >= MAX_PROJECTS) {
-      toast.error(`You can only have ${MAX_PROJECTS} projects. Delete one to create a new one.`);
-      return;
-    }
     setEditingId(null);
     setForm(emptyForm);
     setShowForm(true);
@@ -96,9 +91,9 @@ const FieldWorkerProjects = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Projects</h1>
-          <p className="text-xs text-muted-foreground">{projects.length}/{MAX_PROJECTS} projects used</p>
+          <p className="text-xs text-muted-foreground">{projects.length} {projects.length === 1 ? 'project' : 'projects'} active</p>
         </div>
-        <Button size="sm" onClick={openCreate} disabled={projects.length >= MAX_PROJECTS}>
+        <Button size="sm" onClick={openCreate}>
           <FolderPlus className="w-4 h-4 mr-2" />
           New
         </Button>

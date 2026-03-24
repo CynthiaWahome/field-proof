@@ -13,7 +13,7 @@ export function useActiveProject() {
   const [project, setProject] = useState<ActiveProject | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const fetchActiveProject = () => {
     if (!user) { setLoading(false); return; }
 
     supabase
@@ -26,6 +26,12 @@ export function useActiveProject() {
         setProject(data as ActiveProject | null);
         setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    fetchActiveProject();
+    const interval = setInterval(fetchActiveProject, 3000);
+    return () => clearInterval(interval);
   }, [user]);
 
   return { project, loading, hasActiveProject: !!project };
