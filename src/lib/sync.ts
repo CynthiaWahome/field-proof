@@ -67,7 +67,6 @@ async function syncSubmission(item: OfflineSubmission) {
       field_worker_id: item.field_worker_id,
       shop_name: item.shop_name,
       shop_phone: item.shop_phone,
-      location_name: item.location_name,
       sq_feet: item.sq_feet,
       length_ft: item.length_ft,
       height_ft: item.height_ft,
