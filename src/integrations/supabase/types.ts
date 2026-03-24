@@ -12,45 +12,76 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.1"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       allocations: {
         Row: {
           created_at: string
-          end_date: string
-          id: string
+          end_date: string | null
           field_worker_id: string
-          region_id: string
-          se_id: string | null
-          start_date: string
-          zsm_id: string | null
+          id: string
+          manager_id: string | null
+          project_id: string
+          start_date: string | null
+          status: string
+          supervisor_id: string | null
+          updated_at: string
         }
         Insert: {
           created_at?: string
-          end_date: string
-          id?: string
+          end_date?: string | null
           field_worker_id: string
-          region_id: string
-          se_id?: string | null
-          start_date: string
-          zsm_id?: string | null
+          id?: string
+          manager_id?: string | null
+          project_id: string
+          start_date?: string | null
+          status?: string
+          supervisor_id?: string | null
+          updated_at?: string
         }
         Update: {
           created_at?: string
-          end_date?: string
-          id?: string
+          end_date?: string | null
           field_worker_id?: string
-          region_id?: string
-          se_id?: string | null
-          start_date?: string
-          zsm_id?: string | null
+          id?: string
+          manager_id?: string | null
+          project_id?: string
+          start_date?: string | null
+          status?: string
+          supervisor_id?: string | null
+          updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "allocations_region_id_fkey"
-            columns: ["region_id"]
+            foreignKeyName: "allocations_project_id_fkey"
+            columns: ["project_id"]
             isOneToOne: false
-            referencedRelation: "regions"
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -64,7 +95,7 @@ export type Database = {
           old_data: Json | null
           record_id: string | null
           table_name: string | null
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           action: string
@@ -74,7 +105,7 @@ export type Database = {
           old_data?: Json | null
           record_id?: string | null
           table_name?: string | null
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           action?: string
@@ -84,106 +115,127 @@ export type Database = {
           old_data?: Json | null
           record_id?: string | null
           table_name?: string | null
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: []
       }
-      budget_entries: {
+      companies: {
         Row: {
-          amount: number
           created_at: string
-          description: string
-          entry_date: string
-          entry_type: string
           id: string
-          field_worker_id: string
-          field_worker_project_id: string
+          logo_url: string | null
+          name: string
+          updated_at: string
         }
         Insert: {
-          amount: number
           created_at?: string
-          description: string
-          entry_date?: string
-          entry_type: string
           id?: string
-          field_worker_id: string
-          field_worker_project_id: string
+          logo_url?: string | null
+          name: string
+          updated_at?: string
         }
         Update: {
-          amount?: number
           created_at?: string
-          description?: string
-          entry_date?: string
-          entry_type?: string
           id?: string
-          field_worker_id?: string
-          field_worker_project_id?: string
+          logo_url?: string | null
+          name?: string
+          updated_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "budget_entries_field_worker_project_id_fkey"
-            columns: ["field_worker_project_id"]
-            isOneToOne: false
-            referencedRelation: "field_worker_projects"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       field_worker_projects: {
         Row: {
-          area_name: string | null
           county: string
           created_at: string
-          id: string
-          is_active: boolean
-          location_name: string
-          name: string
           field_worker_id: string
+          id: string
+          is_active: boolean | null
+          manager_name: string | null
+          name: string
           rate_per_sqft: number | null
-          se_name: string | null
           site_name: string | null
+          subcounty: string | null
+          supervisor_name: string | null
           ward: string | null
-          zsm_name: string | null
         }
         Insert: {
-          area_name?: string | null
           county?: string
           created_at?: string
-          id?: string
-          is_active?: boolean
-          location_name: string
-          name: string
           field_worker_id: string
+          id?: string
+          is_active?: boolean | null
+          manager_name?: string | null
+          name: string
           rate_per_sqft?: number | null
-          se_name?: string | null
           site_name?: string | null
+          subcounty?: string | null
+          supervisor_name?: string | null
           ward?: string | null
-          zsm_name?: string | null
         }
         Update: {
-          area_name?: string | null
           county?: string
           created_at?: string
-          id?: string
-          is_active?: boolean
-          location_name?: string
-          name?: string
           field_worker_id?: string
+          id?: string
+          is_active?: boolean | null
+          manager_name?: string | null
+          name?: string
           rate_per_sqft?: number | null
-          se_name?: string | null
           site_name?: string | null
+          subcounty?: string | null
+          supervisor_name?: string | null
           ward?: string | null
-          zsm_name?: string | null
         }
         Relationships: []
+      }
+      fraud_flags: {
+        Row: {
+          created_at: string
+          description: string | null
+          flag_type: string
+          flagged_by: string | null
+          id: string
+          resolved: boolean | null
+          submission_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          flag_type: string
+          flagged_by?: string | null
+          id?: string
+          resolved?: boolean | null
+          submission_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          flag_type?: string
+          flagged_by?: string | null
+          id?: string
+          resolved?: boolean | null
+          submission_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraud_flags_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "submissions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
           avatar_url: string | null
           company_id: string | null
           created_at: string
-          full_name: string
+          first_name: string
+          full_name: string | null
           id: string
+          last_name: string | null
+          nickname: string | null
           phone: string | null
           updated_at: string
           user_id: string
@@ -192,8 +244,11 @@ export type Database = {
           avatar_url?: string | null
           company_id?: string | null
           created_at?: string
-          full_name: string
+          first_name: string
+          full_name?: string | null
           id?: string
+          last_name?: string | null
+          nickname?: string | null
           phone?: string | null
           updated_at?: string
           user_id: string
@@ -202,185 +257,159 @@ export type Database = {
           avatar_url?: string | null
           company_id?: string | null
           created_at?: string
-          full_name?: string
+          first_name?: string
+          full_name?: string | null
           id?: string
+          last_name?: string | null
+          nickname?: string | null
           phone?: string | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       projects: {
         Row: {
+          claim_code: string | null
           client_name: string
-          created_at: string
-          id: string
-          name: string
-        }
-        Insert: {
-          client_name: string
-          created_at?: string
-          id?: string
-          name: string
-        }
-        Update: {
-          client_name?: string
-          created_at?: string
-          id?: string
-          name?: string
-        }
-        Relationships: []
-      }
-      regions: {
-        Row: {
+          company_id: string | null
           country: string
           county: string | null
           created_at: string
           id: string
           name: string
-          project_id: string
+          site_name: string | null
+          sub_county: string | null
+          ward: string | null
         }
         Insert: {
+          claim_code?: string | null
+          client_name: string
+          company_id?: string | null
           country?: string
           county?: string | null
           created_at?: string
           id?: string
           name: string
-          project_id: string
+          site_name?: string | null
+          sub_county?: string | null
+          ward?: string | null
         }
         Update: {
+          claim_code?: string | null
+          client_name?: string
+          company_id?: string | null
           country?: string
           county?: string | null
           created_at?: string
           id?: string
           name?: string
-          project_id?: string
+          site_name?: string | null
+          sub_county?: string | null
+          ward?: string | null
         }
         Relationships: [
           {
-            foreignKeyName: "regions_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "projects_company_id_fkey"
+            columns: ["company_id"]
             isOneToOne: false
-            referencedRelation: "projects"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      report_flags: {
-        Row: {
-          created_at: string
-          flagged_by: string
-          fraud_type: string | null
-          id: string
-          reason: string
-          resolution: string | null
-          resolved_at: string | null
-          resolved_by: string | null
-          submission_id: string
-        }
-        Insert: {
-          created_at?: string
-          flagged_by: string
-          fraud_type?: string | null
-          id?: string
-          reason: string
-          resolution?: string | null
-          resolved_at?: string | null
-          resolved_by?: string | null
-          submission_id: string
-        }
-        Update: {
-          created_at?: string
-          flagged_by?: string
-          fraud_type?: string | null
-          id?: string
-          reason?: string
-          resolution?: string | null
-          resolved_at?: string | null
-          resolved_by?: string | null
-          submission_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "report_flags_submission_id_fkey"
-            columns: ["submission_id"]
-            isOneToOne: false
-            referencedRelation: "submissions"
+            referencedRelation: "companies"
             referencedColumns: ["id"]
           },
         ]
       }
       submissions: {
         Row: {
-          after_photo_hash: string | null
           after_photo_url: string | null
           allocation_id: string | null
-          before_photo_hash: string | null
           before_photo_url: string | null
           captured_at: string | null
           created_at: string
-          entry_number: number
+          entry_number: number | null
+          field_worker_id: string
+          field_worker_project_id: string | null
           height_ft: number | null
           id: string
           latitude: number | null
           length_ft: number | null
           location_name: string | null
           longitude: number | null
-          field_worker_id: string
-          field_worker_project_id: string | null
-          shop_name: string
+          notes: string | null
+          photo_url: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          shop_name: string | null
           shop_phone: string | null
-          sq_feet: number
+          sq_feet: number | null
           status: string
           submitted_at: string | null
         }
         Insert: {
-          after_photo_hash?: string | null
           after_photo_url?: string | null
           allocation_id?: string | null
-          before_photo_hash?: string | null
           before_photo_url?: string | null
           captured_at?: string | null
           created_at?: string
-          entry_number?: number
+          entry_number?: number | null
+          field_worker_id: string
+          field_worker_project_id?: string | null
           height_ft?: number | null
           id?: string
           latitude?: number | null
           length_ft?: number | null
           location_name?: string | null
           longitude?: number | null
-          field_worker_id: string
-          field_worker_project_id?: string | null
-          shop_name: string
+          notes?: string | null
+          photo_url?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          shop_name?: string | null
           shop_phone?: string | null
-          sq_feet?: number
+          sq_feet?: number | null
           status?: string
           submitted_at?: string | null
         }
         Update: {
-          after_photo_hash?: string | null
           after_photo_url?: string | null
           allocation_id?: string | null
-          before_photo_hash?: string | null
           before_photo_url?: string | null
           captured_at?: string | null
           created_at?: string
-          entry_number?: number
+          entry_number?: number | null
+          field_worker_id?: string
+          field_worker_project_id?: string | null
           height_ft?: number | null
           id?: string
           latitude?: number | null
           length_ft?: number | null
           location_name?: string | null
           longitude?: number | null
-          field_worker_id?: string
-          field_worker_project_id?: string | null
-          shop_name?: string
+          notes?: string | null
+          photo_url?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          shop_name?: string | null
           shop_phone?: string | null
-          sq_feet?: number
+          sq_feet?: number | null
           status?: string
           submitted_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "fk_field_worker_project"
+            columns: ["field_worker_project_id"]
+            isOneToOne: false
+            referencedRelation: "field_worker_projects"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "submissions_allocation_id_fkey"
             columns: ["allocation_id"]
@@ -399,16 +428,19 @@ export type Database = {
       }
       user_roles: {
         Row: {
+          created_at: string
           id: string
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
         Insert: {
+          created_at?: string
           id?: string
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
         Update: {
+          created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
@@ -418,36 +450,42 @@ export type Database = {
       weekly_reports: {
         Row: {
           allocation_id: string
+          approved: number | null
           created_at: string
           id: string
-          se_signed_photo_url: string | null
-          status: string
-          total_sq_feet: number | null
-          week_end: string
+          manager_signed_url: string | null
+          rejected: number | null
+          status: string | null
+          supervisor_signed_url: string | null
+          total_submissions: number | null
+          week_end: string | null
           week_start: string
-          zsm_signed_photo_url: string | null
         }
         Insert: {
           allocation_id: string
+          approved?: number | null
           created_at?: string
           id?: string
-          se_signed_photo_url?: string | null
-          status?: string
-          total_sq_feet?: number | null
-          week_end: string
+          manager_signed_url?: string | null
+          rejected?: number | null
+          status?: string | null
+          supervisor_signed_url?: string | null
+          total_submissions?: number | null
+          week_end?: string | null
           week_start: string
-          zsm_signed_photo_url?: string | null
         }
         Update: {
           allocation_id?: string
+          approved?: number | null
           created_at?: string
           id?: string
-          se_signed_photo_url?: string | null
-          status?: string
-          total_sq_feet?: number | null
-          week_end?: string
+          manager_signed_url?: string | null
+          rejected?: number | null
+          status?: string | null
+          supervisor_signed_url?: string | null
+          total_submissions?: number | null
+          week_end?: string | null
           week_start?: string
-          zsm_signed_photo_url?: string | null
         }
         Relationships: [
           {
@@ -464,32 +502,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      admin_find_field_worker_email: {
-        Args: { _search: string }
-        Returns: {
-          email: string
-          full_name: string
-          phone: string
-          user_id: string
-        }[]
-      }
-      delete_project_with_submissions: {
-        Args: { _project_id: string }
-        Returns: undefined
-      }
-      find_account_by_phone: {
-        Args: { _phone: string }
-        Returns: {
-          masked_email: string
-        }[]
-      }
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
-        Returns: boolean
-      }
+      has_role: { Args: { _role: string; _user_id: string }; Returns: boolean }
     }
     Enums: {
       app_role: "field_worker" | "admin" | "supervisor" | "manager" | "auditor"
@@ -618,6 +631,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: ["field_worker", "admin", "supervisor", "manager", "auditor"],

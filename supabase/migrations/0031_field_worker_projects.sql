@@ -5,15 +5,13 @@ CREATE TABLE IF NOT EXISTS public.field_worker_projects (
   id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   field_worker_id UUID        REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
   name            TEXT        NOT NULL,
-  location_name   TEXT        NOT NULL,
-  site_name       TEXT,
   county          TEXT        NOT NULL DEFAULT '',
   subcounty       TEXT,
   ward            TEXT,
-  area_name       TEXT,
+  site_name       TEXT,
+  supervisor_name TEXT,
+  manager_name    TEXT,
   rate_per_sqft   NUMERIC(10,2),
-  se_name         TEXT,
-  zsm_name        TEXT,
   is_active       BOOLEAN     DEFAULT true,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
