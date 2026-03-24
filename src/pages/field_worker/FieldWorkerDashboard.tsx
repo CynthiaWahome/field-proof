@@ -7,8 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useNavigate } from 'react-router-dom';
-import { getPendingStats } from '@/lib/sync';
-import SyncBadge from '@/components/SyncBadge';
+
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import {
@@ -41,8 +40,7 @@ const FieldWorkerDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [todayCount, setTodayCount] = useState(0);
   const [weeklySqFt, setWeeklySqFt] = useState(0);
-  const [pending, setPending] = useState(0);
-  const [pendingMb, setPendingMb] = useState('0.0');
+
   const [field_workerName, setFieldWorkerName] = useState('');
 
   // Create project form
@@ -88,10 +86,7 @@ const FieldWorkerDashboard = () => {
   }, [user]);
 
   useEffect(() => {
-    getPendingStats().then(s => {
-      setPending(s.count);
-      setPendingMb(s.mb);
-    });
+
 
     if (user) {
       supabase
@@ -223,7 +218,7 @@ const FieldWorkerDashboard = () => {
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">Your projects & progress</p>
         </div>
-        <SyncBadge />
+
       </div>
 
       {/* Compact stats row */}
@@ -238,13 +233,7 @@ const FieldWorkerDashboard = () => {
           <p className="text-lg font-bold">{Math.round(weeklySqFt).toLocaleString()}</p>
           <p className="text-[10px] text-muted-foreground">Weekly Sq Ft</p>
         </div>
-        <div className="stat-card text-center">
-          <p className="text-lg font-bold">
-            {pending}
-            {pending > 0 && <span className="text-xs font-normal text-muted-foreground ml-1">({pendingMb}MB)</span>}
-          </p>
-          <p className="text-[10px] text-muted-foreground">Pending Sync</p>
-        </div>
+
       </div>
 
       {/* Create Project Button */}
