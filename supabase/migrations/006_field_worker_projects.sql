@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS public.field_worker_projects (
   location_name   TEXT        NOT NULL,
   site_name       TEXT,
   county          TEXT        NOT NULL DEFAULT '',
+  subcounty       TEXT,
   ward            TEXT,
   area_name       TEXT,
   rate_per_sqft   NUMERIC(10,2),
