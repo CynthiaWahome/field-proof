@@ -77,9 +77,11 @@ export function useFieldWorkerProjects() {
         if (error) throw error;
         toast.success('Project updated!');
       } else {
-        const { error } = await supabase.from('field_worker_projects').insert({ ...payload, field_worker_id: user.id } as any);
+        // Automatically deactivate previous projects so maybeSingle() doesn't crash on multiple active projects
+        await supabase.from('field_worker_projects').update({ is_active: false } as any).eq('field_worker_id', user.id);
+        const { error } = await supabase.from('field_worker_projects').insert({ ...payload, field_worker_id: user.id, is_active: true } as any);
         if (error) throw error;
-        toast.success('Project created!');
+        toast.success('Project created and activated!');
       }
 
       loadProjects();

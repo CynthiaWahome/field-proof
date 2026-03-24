@@ -122,7 +122,6 @@ const FieldWorkerSubmit = () => {
     const result = submissionSchema.safeParse({
       shopName,
       shopPhone,
-      locationName: siteName, // validation schema uses locationName
       length: 1, // dummy
       height: 1,
     });
@@ -130,7 +129,6 @@ const FieldWorkerSubmit = () => {
     const step3Errors: Record<string, string> = {};
     if (fieldErrors.shopName) step3Errors.shopName = fieldErrors.shopName;
     if (fieldErrors.shopPhone) step3Errors.shopPhone = fieldErrors.shopPhone;
-    if (fieldErrors.locationName) step3Errors.siteName = fieldErrors.locationName;
     setErrors(step3Errors);
     return Object.keys(step3Errors).length === 0;
   };
@@ -141,7 +139,6 @@ const FieldWorkerSubmit = () => {
     const result = submissionSchema.safeParse({
       shopName: shopName || 'valid',
       shopPhone: '',
-      locationName: siteName || 'valid',
       length: isNaN(lenNum) ? undefined : lenNum,
       height: isNaN(hNum) ? undefined : hNum,
     });
@@ -165,7 +162,6 @@ const FieldWorkerSubmit = () => {
     const result = submissionSchema.safeParse({
       shopName,
       shopPhone,
-      locationName: siteName,
       length: isNaN(lenNum) ? undefined : lenNum,
       height: isNaN(hNum) ? undefined : hNum,
     });
@@ -213,7 +209,6 @@ const FieldWorkerSubmit = () => {
         field_worker_project_id: projectId || undefined,
         shop_name: result.data.shopName,
         shop_phone: result.data.shopPhone || undefined,
-        location_name: result.data.locationName,
         length_ft: result.data.length,
         height_ft: result.data.height,
         sq_feet: result.data.length * result.data.height,
