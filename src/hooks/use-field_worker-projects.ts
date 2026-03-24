@@ -4,6 +4,7 @@ import { useAuth } from '@/lib/auth';
 import { toast } from 'sonner';
 import { projectSchema, getFieldErrors } from '@/lib/validation';
 
+
 export interface FieldWorkerProject {
   id: string;
   name: string;

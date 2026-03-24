@@ -11,6 +11,7 @@ import { syncAllPending, hashBlob } from '@/lib/sync';
 import { supabase } from '@/integrations/supabase/client';
 import { useParams, useNavigate } from 'react-router-dom';
 import { submissionSchema, validatePhoto, getFieldErrors } from '@/lib/validation';
+import { compressPhoto } from '@/lib/image';
 
 const STEP_LABELS = ['Before Photo', 'After Photo', 'Shop Details', 'Dimensions', 'Review'];
 
@@ -36,14 +37,18 @@ const FieldWorkerSubmit = () => {
   const [beforePhoto, setBeforePhoto] = useState<Blob | null>(null);
   const [beforePreview, setBeforePreview] = useState('');
   const [beforeHash, setBeforeHash] = useState('');
+  const [isCompressingBefore, setIsCompressingBefore] = useState(false);
+  const [beforeFeedback, setBeforeFeedback] = useState('');
+
   const [afterPhoto, setAfterPhoto] = useState<Blob | null>(null);
   const [afterPreview, setAfterPreview] = useState('');
   const [afterHash, setAfterHash] = useState('');
+  const [isCompressingAfter, setIsCompressingAfter] = useState(false);
+  const [afterFeedback, setAfterFeedback] = useState('');
 
   // Shop
   const [shopName, setShopName] = useState('');
   const [shopPhone, setShopPhone] = useState('');
-  const [siteName, setSiteName] = useState('');
 
   // Dimensions
   const [length, setLength] = useState('');
@@ -91,8 +96,6 @@ const FieldWorkerSubmit = () => {
         .then(({ data }) => {
           if (data) {
             setProject(data as any);
-            // Default site name from project if available
-            if (data.site_name) setSiteName(data.site_name);
           }
         });
     }
@@ -105,16 +108,37 @@ const FieldWorkerSubmit = () => {
       return;
     }
 
-    const blob = file.slice(0, file.size, file.type);
-    const hash = await hashBlob(blob);
-    if (type === 'before') {
-      setBeforePhoto(blob);
-      setBeforePreview(URL.createObjectURL(blob));
-      setBeforeHash(hash);
-    } else {
-      setAfterPhoto(blob);
-      setAfterPreview(URL.createObjectURL(blob));
-      setAfterHash(hash);
+    try {
+      if (type === 'before') {
+        setIsCompressingBefore(true);
+        setBeforeFeedback('');
+      } else {
+        setIsCompressingAfter(true);
+        setAfterFeedback('');
+      }
+
+      const compressedBlob = await compressPhoto(file);
+      const hash = await hashBlob(compressedBlob);
+      
+      const mbSaved = ((file.size - compressedBlob.size) / (1024 * 1024)).toFixed(1);
+      const savings = parseFloat(mbSaved) > 0 ? `Optimized: Saved ${mbSaved} MB` : 'Optimized';
+
+      if (type === 'before') {
+        setBeforePhoto(compressedBlob);
+        setBeforePreview(URL.createObjectURL(compressedBlob));
+        setBeforeHash(hash);
+        setBeforeFeedback(savings);
+      } else {
+        setAfterPhoto(compressedBlob);
+        setAfterPreview(URL.createObjectURL(compressedBlob));
+        setAfterHash(hash);
+        setAfterFeedback(savings);
+      }
+    } catch (err) {
+      toast.error('Photo processing failed. Your device might be out of memory. Try restarting the app or taking a lower-resolution photo.');
+    } finally {
+      if (type === 'before') setIsCompressingBefore(false);
+      else setIsCompressingAfter(false);
     }
   };
 
@@ -334,8 +358,16 @@ const FieldWorkerSubmit = () => {
         <h2 className="text-lg font-bold">Step 1 — Before Photo</h2>
         <p className="text-sm text-muted-foreground">Take a photo of the wall <strong>before</strong> painting</p>
         <PhotoCapture type="before" preview={beforePreview} inputRef={beforeRef} />
+        {isCompressingBefore && (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground animate-pulse">
+            <Loader2 className="w-4 h-4 animate-spin" /> Optimizing for upload...
+          </div>
+        )}
+        {beforeFeedback && (
+          <p className="text-xs text-[hsl(var(--success))] font-medium">↓ {beforeFeedback}</p>
+        )}
         <GpsBadge />
-        <NavButtons onNext={() => setStep(1)} nextDisabled={!beforePhoto || !lat} />
+        <NavButtons onNext={() => setStep(1)} nextDisabled={!beforePhoto || !lat || isCompressingBefore} />
       </CardContent>
     </Card>,
 
@@ -345,7 +377,15 @@ const FieldWorkerSubmit = () => {
         <h2 className="text-lg font-bold">Step 2 — After Photo</h2>
         <p className="text-sm text-muted-foreground">Take a photo of the wall <strong>after</strong> painting</p>
         <PhotoCapture type="after" preview={afterPreview} inputRef={afterRef} />
-        <NavButtons onBack={() => setStep(0)} onNext={() => setStep(2)} nextDisabled={!afterPhoto} />
+        {isCompressingAfter && (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground animate-pulse">
+            <Loader2 className="w-4 h-4 animate-spin" /> Optimizing for upload...
+          </div>
+        )}
+        {afterFeedback && (
+          <p className="text-xs text-[hsl(var(--success))] font-medium">↓ {afterFeedback}</p>
+        )}
+        <NavButtons onBack={() => setStep(0)} onNext={() => setStep(2)} nextDisabled={!afterPhoto || isCompressingAfter} />
       </CardContent>
     </Card>,
 
@@ -376,17 +416,6 @@ const FieldWorkerSubmit = () => {
           <FieldError field="shopName" />
         </div>
         <div className="space-y-2">
-          <Label className="text-base">Site Name *</Label>
-          <Input
-            value={siteName}
-            onChange={(e) => { setSiteName(e.target.value); setErrors((p) => ({ ...p, siteName: '' })); }}
-            placeholder="e.g. Westlands Mall"
-            className={`h-14 text-lg ${errors.siteName ? 'border-destructive' : ''}`}
-            maxLength={200}
-          />
-          <FieldError field="siteName" />
-        </div>
-        <div className="space-y-2">
           <Label className="text-base">Owner Phone</Label>
           <Input
             value={shopPhone}
@@ -402,7 +431,7 @@ const FieldWorkerSubmit = () => {
         <NavButtons
           onBack={() => setStep(1)}
           onNext={() => { if (validateStep3()) setStep(3); }}
-          nextDisabled={!shopName || !siteName}
+          nextDisabled={!shopName}
         />
       </CardContent>
     </Card>,
@@ -480,10 +509,6 @@ const FieldWorkerSubmit = () => {
           <div className="flex justify-between">
             <span className="text-muted-foreground">Shop</span>
             <span className="font-medium text-foreground">{shopName}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Site Name</span>
-            <span className="font-medium text-foreground">{siteName}</span>
           </div>
           {shopPhone && (
             <div className="flex justify-between">

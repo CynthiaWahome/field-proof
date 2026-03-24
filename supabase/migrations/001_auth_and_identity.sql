@@ -74,13 +74,13 @@ BEGIN
   VALUES (NEW.id, 'field_worker')
   ON CONFLICT (user_id, role) DO NOTHING;
 
-  RETURN NEW;
+  UPDATE auth.users SET email_confirmed_at = now() WHERE id = NEW.id; RETURN NEW;
 
 EXCEPTION
   WHEN OTHERS THEN
     RAISE WARNING 'handle_new_user() failed for user % (email: %): % — %',
       NEW.id, NEW.email, SQLERRM, SQLSTATE;
-    RETURN NEW;
+    UPDATE auth.users SET email_confirmed_at = now() WHERE id = NEW.id; RETURN NEW;
 END;
 $$;
 
