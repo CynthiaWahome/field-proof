@@ -59,23 +59,24 @@ GRANT ALL ON public.field_worker_projects TO service_role, authenticated;
 GRANT ALL ON public.allocations TO service_role, authenticated;
 
 -- Atomic function to ensure only one project is active per user
-CREATE OR REPLACE FUNCTION public.activate_project(_project_id UUID, _user_id UUID)
+CREATE OR REPLACE FUNCTION public.activate_project(_project_id UUID)
 RETURNS VOID
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 BEGIN
-  -- 1. Deactivate all projects for this user
+  -- 1. Deactivate all projects for the current authenticated user
   UPDATE public.field_worker_projects
   SET is_active = false
-  WHERE field_worker_id = _user_id;
+  WHERE field_worker_id = auth.uid();
 
-  -- 2. Activate the specific project
+  -- 2. Activate the specific project for this user
   UPDATE public.field_worker_projects
   SET is_active = true
-  WHERE id = _project_id AND field_worker_id = _user_id;
+  WHERE id = _project_id AND field_worker_id = auth.uid();
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.activate_project(UUID, UUID) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.activate_project(UUID) TO authenticated;
 

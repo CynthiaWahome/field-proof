@@ -107,7 +107,7 @@ const FieldWorkerProjectDetail = () => {
 
     const [projRes, subsRes, localRows] = await Promise.all([
       supabase.from('field_worker_projects').select('*').eq('id', projectId).eq('field_worker_id', user.id).maybeSingle(),
-      supabase.from('submissions').select('id, shop_name, sq_feet, entry_number, status, before_photo_url, after_photo_url, created_at')
+      supabase.from('submissions').select('id, shop_name, sq_feet, entry_number, status, before_photo_url, after_photo_url, created_at, location_name')
         .eq('field_worker_project_id', projectId).eq('field_worker_id', user.id).order('created_at', { ascending: false }),
       db.submissions.where('field_worker_id').equals(user.id).toArray(),
     ]);
@@ -164,8 +164,15 @@ const FieldWorkerProjectDetail = () => {
   useEffect(() => {
     loadData();
     const unsub = onSyncChange(loadData);
-    return () => { unsub(); };
-  }, [loadData]);
+    return () => { 
+      unsub();
+      // Cleanup blob URLs to prevent memory leaks
+      allSubmissions.forEach(s => {
+        if (s.before_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.before_photo_url);
+        if (s.after_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.after_photo_url);
+      });
+    };
+  }, [loadData, allSubmissions]);
 
   const handleDeleteLocal = async (localId: number) => {
     try {

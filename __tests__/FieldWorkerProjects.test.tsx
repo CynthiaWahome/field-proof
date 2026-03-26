@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import FieldWorkerProjects from './FieldWorkerProjects';
+import FieldWorkerProjects from '@/pages/field_worker/FieldWorkerProjects';
 import { useFieldWorkerProjects } from '@/hooks/use-field_worker-projects';
 
 // Mock hook

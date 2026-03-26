@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import LandingPage from './LandingPage';
+import LandingPage from '@/pages/LandingPage';
 
 describe('LandingPage', () => {
   it('renders the landing page with key value propositions', () => {

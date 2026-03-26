@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
-import Login from '../pages/Login';
+import Login from '@/pages/Login';
 import { supabase } from '@/integrations/supabase/client';
 import { AuthProvider } from '@/lib/auth';
 
