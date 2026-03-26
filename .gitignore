@@ -40,3 +40,4 @@ pnpm-debug.log*
 # Supabase
 supabase/.temp
 .supabase
+e2e_branch_test.js

@@ -6,28 +6,16 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Check, FileText } from 'lucide-react';
 import { toast } from 'sonner';
+import { APPROVAL_STATUS } from '@/lib/constants';
 
 const ApprovalsPage = () => {
   const { role } = useAuth();
   const [reports, setReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const pendingStatus = role === 'supervisor' ? 'pending_se' : 'pending_zsm';
-
-  const fetchReports = async () => {
-    const { data } = await supabase
-      .from('weekly_reports')
-      .select('*, allocations(id, field_worker_id, regions(name))')
-      .eq('status', pendingStatus)
-      .order('week_start', { ascending: false });
-    setReports(data || []);
-    setLoading(false);
-  };
-
-  useEffect(() => { fetchReports(); }, [role]);
-
-  const handleApprove = async (reportId: string) => {
-    const nextStatus = role === 'supervisor' ? 'pending_zsm' : 'approved';
+  const pendingStatus = role === 'supervisor' ? APPROVAL_STATUS.PENDING_SUPERVISOR : APPROVAL_STATUS.PENDING_MANAGER;
+// ...
+    const nextStatus = role === 'supervisor' ? APPROVAL_STATUS.PENDING_MANAGER : APPROVAL_STATUS.APPROVED;
     const { error } = await supabase
       .from('weekly_reports')
       .update({ status: nextStatus })

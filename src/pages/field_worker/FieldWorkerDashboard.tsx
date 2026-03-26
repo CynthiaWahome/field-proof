@@ -184,11 +184,23 @@ const FieldWorkerDashboard = () => {
   const toggleActive = async (p: FieldWorkerProject) => {
     try {
       if (!p.is_active && user) {
+        // Find current active project
+        const currentlyActive = projects.find(proj => proj.is_active && proj.id !== p.id);
+        
         await supabase.from('field_worker_projects').update({ is_active: false } as any).eq('field_worker_id', user.id);
+        const { error } = await supabase.from('field_worker_projects').update({ is_active: true } as any).eq('id', p.id);
+        if (error) throw error;
+        
+        if (currentlyActive) {
+          toast.success(`"${currentlyActive.name}" paused. "${p.name}" is now active.`);
+        } else {
+          toast.success(`"${p.name}" is now active.`);
+        }
+      } else {
+        const { error } = await supabase.from('field_worker_projects').update({ is_active: false } as any).eq('id', p.id);
+        if (error) throw error;
+        toast.success(`"${p.name}" paused.`);
       }
-      const { error } = await supabase.from('field_worker_projects').update({ is_active: !p.is_active } as any).eq('id', p.id);
-      if (error) throw error;
-      toast.success(p.is_active ? 'Project paused' : 'Project is now active');
       loadProjects();
     } catch (err: any) {
       toast.error(err.message || 'Failed to update project');

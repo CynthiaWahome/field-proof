@@ -3,8 +3,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
-import { db } from '../lib/db';
-import { syncAllPending } from '../lib/sync';
+import { db } from '@/lib/db';
+import { syncAllPending } from '@/lib/sync';
 import { supabase } from '@/integrations/supabase/client';
 
 // Mock Supabase

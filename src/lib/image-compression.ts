@@ -1,16 +1,9 @@
 import imageCompression from 'browser-image-compression';
-
-const COMPRESSION_OPTIONS = {
-  maxSizeMB: 0.25,
-  maxWidthOrHeight: 1280,
-  initialQuality: 0.82,
-  fileType: 'image/jpeg',
-  useWebWorker: true,
-};
+import { COMPRESSION_OPTIONS, COMPRESSION_TIMEOUT_MS } from './constants';
 
 export async function compressPhoto(file: File | Blob): Promise<File | Blob> {
   const timeout = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error('compression_timeout')), 12_000)
+    setTimeout(() => reject(new Error('compression_timeout')), COMPRESSION_TIMEOUT_MS)
   );
   
   try {

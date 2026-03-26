@@ -78,10 +78,22 @@ export function useFieldWorkerProjects() {
         if (error) throw error;
         toast.success('Project updated!');
       } else {
-        // Automatically deactivate previous projects so maybeSingle() doesn't crash on multiple active projects
-        await supabase.from('field_worker_projects').update({ is_active: false } as any).eq('field_worker_id', user.id);
-        const { error } = await supabase.from('field_worker_projects').insert({ ...payload, field_worker_id: user.id, is_active: true } as any);
-        if (error) throw error;
+        // Atomic insert + activate
+        const { data: newProj, error: insertError } = await supabase
+          .from('field_worker_projects')
+          .insert({ ...payload, field_worker_id: user.id, is_active: false } as any)
+          .select('id')
+          .single();
+        
+        if (insertError) throw insertError;
+
+        const { error: activateError } = await supabase.rpc('activate_project', {
+          _project_id: newProj.id,
+          _user_id: user.id
+        });
+        
+        if (activateError) throw activateError;
+        
         toast.success('Project created and activated!');
       }
 
@@ -111,22 +123,52 @@ export function useFieldWorkerProjects() {
     }
   };
 
+  const [toggling, setToggling] = useState(false);
+
   const toggleActive = async (project: FieldWorkerProject): Promise<void> => {
+    if (toggling || !user) return;
+    setToggling(true);
+
     try {
-      if (!project.is_active && user) {
-        await supabase.from('field_worker_projects').update({ is_active: false } as any).eq('field_worker_id', user.id);
+      const wantActive = !project.is_active;
+
+      if (wantActive) {
+        // Find the currently active project so we can tell the user which one was paused
+        const currentlyActive = projects.find((p) => p.is_active && p.id !== project.id);
+
+        // Atomic activation via RPC
+        const { error } = await supabase.rpc('activate_project', { 
+          _project_id: project.id, 
+          _user_id: user.id 
+        });
+        if (error) throw error;
+
+        if (currentlyActive) {
+          toast.success(`"${currentlyActive.name}" paused. "${project.name}" is now active.`);
+        } else {
+          toast.success(`"${project.name}" is now active.`);
+        }
+      } else {
+        // Simply pause this project
+        const { error } = await supabase
+          .from('field_worker_projects')
+          .update({ is_active: false } as any)
+          .eq('id', project.id);
+        if (error) throw error;
+        toast.success(`"${project.name}" paused.`);
       }
-      const { error } = await supabase.from('field_worker_projects').update({ is_active: !project.is_active } as any).eq('id', project.id);
-      if (error) throw error;
-      toast.success(project.is_active ? 'Project paused' : 'Project is now active');
-      loadProjects();
+
+      await loadProjects();
     } catch (err: any) {
       toast.error(err.message || 'Failed to update project');
+      await loadProjects(); // Reload to reset UI to actual DB state
+    } finally {
+      setToggling(false);
     }
   };
 
   return {
-    projects, loading, saving, deleting, formErrors, setFormErrors,
+    projects, loading, saving, deleting, toggling, formErrors, setFormErrors,
     loadProjects, saveProject, deleteProject, toggleActive,
   };
 }

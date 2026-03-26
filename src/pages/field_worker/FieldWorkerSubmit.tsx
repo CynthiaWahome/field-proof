@@ -11,7 +11,8 @@ import { syncAllPending, hashBlob } from '@/lib/sync';
 import { supabase } from '@/integrations/supabase/client';
 import { useParams, useNavigate } from 'react-router-dom';
 import { submissionSchema, validatePhoto, getFieldErrors } from '@/lib/validation';
-import { compressPhoto } from '@/lib/image';
+import { LocationFields } from '@/components/LocationFields';
+import { compressPhoto } from '@/lib/image-compression';
 
 const STEP_LABELS = ['Before Photo', 'After Photo', 'Shop Details', 'Dimensions', 'Review'];
 
@@ -29,9 +30,10 @@ const FieldWorkerSubmit = () => {
     subcounty: string | null;
     ward: string | null;
     site_name: string | null;
-    se_name: string | null;
-    zsm_name: string | null;
-  } | null>(null);
+    supervisor_name: string | null;
+    manager_name: string | null;
+    }
+ | null>(null);
 
   // Photos
   const [beforePhoto, setBeforePhoto] = useState<Blob | null>(null);
@@ -89,7 +91,7 @@ const FieldWorkerSubmit = () => {
     if (user && projectId) {
       supabase
         .from('field_worker_projects')
-        .select('id, name, county, subcounty, ward, site_name, se_name, zsm_name')
+        .select('id, name, county, subcounty, ward, site_name, supervisor_name, manager_name')
         .eq('id', projectId)
         .eq('field_worker_id', user.id)
         .maybeSingle()
@@ -535,7 +537,11 @@ const FieldWorkerSubmit = () => {
           <Button variant="outline" onClick={() => setStep(3)} className="flex-1 h-14 text-base">
             <ArrowLeft className="w-5 h-5 mr-2" /> Back
           </Button>
-          <Button onClick={handleSubmit} disabled={submitting} className="flex-1 h-14 text-base">
+          <Button 
+            onClick={handleSubmit} 
+            disabled={submitting || !beforePhoto || !afterPhoto} 
+            className="flex-1 h-14 text-base"
+          >
             {submitting ? (
               <Loader2 className="w-5 h-5 animate-spin" />
             ) : (

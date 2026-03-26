@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { syncData } from "@/lib/sync";
+import { syncAllPending } from "@/lib/sync";
 import { toast } from "sonner";
 
 export const useSync = () => {
@@ -8,7 +8,7 @@ export const useSync = () => {
   const performSync = useCallback(async () => {
     setIsSyncing(true);
     try {
-      await syncData();
+      await syncAllPending({ includeFailed: true });
       toast.success("Synchronization complete");
     } catch (error: any) {
       console.error("Sync failed:", error);

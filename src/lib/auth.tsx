@@ -7,6 +7,8 @@ import {
 } from "react";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { AUTH_DELAY_MS } from './constants';
+import { startAutoSync } from './sync';
 
 export type AppRole =
   | "field_worker"
@@ -116,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (session?.user && verified) {
           loadRole(session.user.id, mounted);
+          startAutoSync();
         } else {
           setRole(null);
           setRoleLoading(false);
@@ -154,6 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (session?.user && verified) {
         loadRole(session.user.id, mounted);
+        startAutoSync();
       } else {
         setRole(null);
         setRoleLoading(false);
@@ -178,7 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await Promise.race([
         supabase.auth.signOut({ scope: "local" }),
-        new Promise((resolve) => setTimeout(resolve, 3000)),
+        new Promise((resolve) => setTimeout(resolve, AUTH_DELAY_MS)),
       ]);
     } catch (err) {
       console.error("[Auth] signOut exception:", err);

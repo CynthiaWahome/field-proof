@@ -11,6 +11,7 @@ import { fetchReportData } from '@/lib/report-data';
 import { generatePDF } from '@/lib/report-pdf';
 import { generateExcel } from '@/lib/report-excel';
 import { generatePPTX } from '@/lib/report-pptx';
+import { PHOTO_STORAGE_BUCKET } from '@/lib/constants';
 
 const ReportsPage = () => {
   const { user } = useAuth();
@@ -142,11 +143,11 @@ const ReportsPage = () => {
         // Upload to storage and store URL in weekly_reports
         const storagePath = `${user?.id}/reports/${previewData.weekStart}/${Date.now()}_${filename}`;
         const { error: uploadErr } = await supabase.storage
-          .from('photos')
+          .from(PHOTO_STORAGE_BUCKET)
           .upload(storagePath, blob, { contentType: 'application/pdf' });
 
         if (!uploadErr) {
-          const { data: urlData } = supabase.storage.from('photos').getPublicUrl(storagePath);
+          const { data: urlData } = supabase.storage.from(PHOTO_STORAGE_BUCKET).getPublicUrl(storagePath);
 
           // Upsert weekly_report record
           await supabase.from('weekly_reports').upsert(

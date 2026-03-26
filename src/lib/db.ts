@@ -13,6 +13,8 @@ export interface OfflineSubmission {
   sq_feet: number;
   before_photo_blob?: Blob;
   after_photo_blob?: Blob;
+  before_photo_url?: string;
+  after_photo_url?: string;
   before_photo_hash?: string;
   after_photo_hash?: string;
   latitude: number | null;

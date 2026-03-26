@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { RETRY_DELAY_MS } from './constants';
 
 export interface ReportSubmission {
   id: string;
@@ -90,7 +91,7 @@ export async function imageUrlToBase64(url: string, retries = 2): Promise<string
     } catch (err) {
       lastError = err;
       if (i < retries) {
-        await new Promise((r) => setTimeout(r, 500)); // wait 500ms before retry
+        await new Promise((r) => setTimeout(r, RETRY_DELAY_MS)); // wait 500ms before retry
       }
     }
   }

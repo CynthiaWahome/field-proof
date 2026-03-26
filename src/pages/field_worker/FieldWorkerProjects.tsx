@@ -25,7 +25,7 @@ import {
 const FieldWorkerProjects = () => {
   const navigate = useNavigate();
   const {
-    projects, loading, saving, deleting, formErrors, setFormErrors,
+    projects, loading, saving, deleting, toggling, formErrors, setFormErrors,
     loadProjects, saveProject, deleteProject, toggleActive,
   } = useFieldWorkerProjects();
 
@@ -169,9 +169,10 @@ const FieldWorkerProjects = () => {
                     variant="outline"
                     className="flex-1 rounded-none h-10 font-bold uppercase tracking-wider text-xs bg-transparent"
                     onClick={() => toggleActive(p)}
+                    disabled={toggling}
                   >
                     <Power className="w-4 h-4 mr-2" />
-                    {p.is_active ? 'Pause' : 'Activate'}
+                    {toggling ? 'Switching…' : p.is_active ? 'Pause' : 'Activate'}
                   </Button>
                 </div>
               </CardContent>

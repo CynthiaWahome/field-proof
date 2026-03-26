@@ -1,5 +1,5 @@
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { LogOut, ChevronLeft } from 'lucide-react';
+import { LogOut, ChevronLeft, UserCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import BottomNav from '@/components/BottomNav';
 
@@ -59,9 +59,11 @@ const FieldWorkerLayout = () => {
               className="flex items-center gap-2.5 cursor-pointer"
               onClick={() => navigate('/field_worker/profile')}
             >
-              <Avatar className="w-11 h-11 border-2 border-primary/30">
+              <Avatar className="w-11 h-11 border-2 border-primary/20 shadow-sm">
                 <AvatarImage src={avatarUrl || undefined} className="object-cover" />
-                <AvatarFallback className="text-sm font-bold">{initials || '?'}</AvatarFallback>
+                <AvatarFallback className="bg-primary/5 text-primary text-xs font-bold">
+                  {initials || <UserCircle className="w-7 h-7 text-primary/40" />}
+                </AvatarFallback>
               </Avatar>
             </div>
           </div>
