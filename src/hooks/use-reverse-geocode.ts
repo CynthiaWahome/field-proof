@@ -3,7 +3,7 @@ import { NOMINATIM_BASE_URL } from '@/lib/constants';
 
 const cache = new Map<string, string>();
 
-export async function reverseGeocode(lat: number, lng: number): Promise<string> {
+async function reverseGeocode(lat: number, lng: number): Promise<string> {
   const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
   if (cache.has(key)) return cache.get(key)!;
   try {

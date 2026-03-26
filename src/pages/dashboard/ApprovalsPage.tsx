@@ -14,7 +14,20 @@ const ApprovalsPage = () => {
   const [loading, setLoading] = useState(true);
 
   const pendingStatus = role === 'supervisor' ? APPROVAL_STATUS.PENDING_SUPERVISOR : APPROVAL_STATUS.PENDING_MANAGER;
-// ...
+
+  const fetchReports = async () => {
+    const { data } = await supabase
+      .from('weekly_reports')
+      .select('*, allocations(id, field_worker_id, regions(name))')
+      .eq('status', pendingStatus)
+      .order('week_start', { ascending: false });
+    setReports(data || []);
+    setLoading(false);
+  };
+
+  useEffect(() => { fetchReports(); }, [role]);
+
+  const handleApprove = async (reportId: string) => {
     const nextStatus = role === 'supervisor' ? APPROVAL_STATUS.PENDING_MANAGER : APPROVAL_STATUS.APPROVED;
     const { error } = await supabase
       .from('weekly_reports')
