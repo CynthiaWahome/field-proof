@@ -36,8 +36,7 @@ import CheckEmail from "./pages/CheckEmail";
 const queryClient = new QueryClient();
 
 const AppInner = () => {
-  useEffect(() => { startAutoSync(); }, []);
-
+  // Moved startAutoSync to lib/auth.tsx to ensure it only starts after session is valid
   return (
     <Routes>
       <Route path="/login" element={<Login />} />

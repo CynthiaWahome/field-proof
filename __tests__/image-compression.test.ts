@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { compressPhoto } from './image';
+import { compressPhoto } from '@/lib/image-compression';
 import * as imageCompressionModule from 'browser-image-compression';
 
 vi.mock('browser-image-compression', () => {

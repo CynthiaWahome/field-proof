@@ -1,10 +1,11 @@
 import ApprovalFlow from '@/components/admin/ApprovalFlow';
+import { APPROVAL_STATUS } from '@/lib/constants';
 
 const SupervisorApprovalsPage = () => (
   <ApprovalFlow
-    pendingStatus="pending_se"
-    approvedStatus="pending_zsm"
-    signatureField="se_signed_photo_url"
+    pendingStatus={APPROVAL_STATUS.PENDING_SUPERVISOR}
+    approvedStatus={APPROVAL_STATUS.PENDING_MANAGER}
+    signatureField="supervisor_signed_url"
     roleLabel="supervisor"
   />
 );

@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { ReportData, imageUrlToBase64 } from './report-data';
+import { PHOTO_MAX_W, PHOTO_MAX_H } from './constants';
 
 declare module 'jspdf' {
   interface jsPDF {

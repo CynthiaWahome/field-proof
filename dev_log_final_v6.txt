@@ -1,0 +1,37 @@
+
+> field-proof@1.0.0 dev
+> vite --no-clearScreen --logLevel info
+
+2:50:24 PM [vite] (client) Re-optimizing dependencies because lockfile has changed
+Port 8081 is in use, trying another one...
+
+  VITE v6.4.1  ready in 2357 ms
+
+  ➜  Local:   http://localhost:8082/
+  ➜  Network: http://192.168.100.58:8082/
+Error:   Failed to scan for dependencies from entries:
+  /Users/wambuiwahome/Documents/dev/field-proof/index.html
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mMultiple exports with the same name "reverseGeocode"[0m
+
+    src/hooks/use-reverse-geocode.ts:68:9:
+[37m      68 │ export { [32mreverseGeocode[37m };
+         ╵          [32m~~~~~~~~~~~~~~[0m
+
+  The name "reverseGeocode" was originally exported here:
+
+    src/hooks/use-reverse-geocode.ts:6:22:
+[37m      6 │ export async function [32mreverseGeocode[37m(lat: number, lng: number): Pro...
+        ╵                       [32m~~~~~~~~~~~~~~[0m
+
+
+    at failureErrorWithLog (/Users/wambuiwahome/Documents/dev/field-proof/node_modules/vite/node_modules/esbuild/lib/main.js:1467:15)
+    at /Users/wambuiwahome/Documents/dev/field-proof/node_modules/vite/node_modules/esbuild/lib/main.js:926:25
+    at runOnEndCallbacks (/Users/wambuiwahome/Documents/dev/field-proof/node_modules/vite/node_modules/esbuild/lib/main.js:1307:45)
+    at buildResponseToResult (/Users/wambuiwahome/Documents/dev/field-proof/node_modules/vite/node_modules/esbuild/lib/main.js:924:7)
+    at /Users/wambuiwahome/Documents/dev/field-proof/node_modules/vite/node_modules/esbuild/lib/main.js:936:9
+    at new Promise (<anonymous>)
+    at requestCallbacks.on-end (/Users/wambuiwahome/Documents/dev/field-proof/node_modules/vite/node_modules/esbuild/lib/main.js:935:54)
+    at handleRequest (/Users/wambuiwahome/Documents/dev/field-proof/node_modules/vite/node_modules/esbuild/lib/main.js:628:17)
+    at handleIncomingPacket (/Users/wambuiwahome/Documents/dev/field-proof/node_modules/vite/node_modules/esbuild/lib/main.js:653:7)
+    at Socket.readFromStdout (/Users/wambuiwahome/Documents/dev/field-proof/node_modules/vite/node_modules/esbuild/lib/main.js:581:7)

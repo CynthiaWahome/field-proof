@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { NOMINATIM_BASE_URL } from '@/lib/constants';
 
 const cache = new Map<string, string>();
 
@@ -7,7 +8,7 @@ async function reverseGeocode(lat: number, lng: number): Promise<string> {
   if (cache.has(key)) return cache.get(key)!;
   try {
     const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&addressdetails=1&zoom=18`,
+      `${NOMINATIM_BASE_URL}/reverse?lat=${lat}&lon=${lng}&format=json&addressdetails=1&zoom=18`,
       { headers: { 'User-Agent': 'FieldProof/1.0' } }
     );
     const data = await res.json();
@@ -65,3 +66,5 @@ export function useReverseGeocode(
 
 /** Export for non-hook contexts (like PDF generation) */
 export { reverseGeocode };
+
+

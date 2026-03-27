@@ -8,7 +8,9 @@ import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
 import ListPagination from '@/components/ListPagination';
 
-const PAGE_SIZE = 20;
+import { PAGE_SIZE } from '@/lib/constants';
+// ...
+// const PAGE_SIZE = 20; // Removed
 
 const SubmissionsPage = () => {
   const { user } = useAuth();

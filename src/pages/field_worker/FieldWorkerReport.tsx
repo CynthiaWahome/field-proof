@@ -249,21 +249,30 @@ const FieldWorkerReport = () => {
             return created >= rangeStart.getTime() && created <= rangeEnd.getTime();
           })
           .filter((row) => !activeProjectId || row.field_worker_project_id === activeProjectId)
-          .map((row) => ({
-            id: `local-${row.localId}`,
-            shop_name: row.shop_name,
-            shop_phone: null,
-            sq_feet: row.sq_feet,
-            length_ft: row.length_ft,
-            height_ft: row.height_ft,
-            latitude: row.latitude,
-            longitude: row.longitude,
-            before_photo_url: null,
-            after_photo_url: null,
-            created_at: row.created_at,
-            status: row.status,
-            entry_number: row.entry_number ?? 0,
-          }));
+          .map((row) => {
+            // Create blob URLs so photos render even when not yet synced
+            const beforeBlobUrl = row.before_photo_blob instanceof Blob
+              ? URL.createObjectURL(row.before_photo_blob)
+              : null;
+            const afterBlobUrl = row.after_photo_blob instanceof Blob
+              ? URL.createObjectURL(row.after_photo_blob)
+              : null;
+            return {
+              id: `local-${row.localId}`,
+              shop_name: row.shop_name,
+              shop_phone: null,
+              sq_feet: row.sq_feet,
+              length_ft: row.length_ft,
+              height_ft: row.height_ft,
+              latitude: row.latitude,
+              longitude: row.longitude,
+              before_photo_url: beforeBlobUrl,
+              after_photo_url: afterBlobUrl,
+              created_at: row.created_at,
+              status: row.status,
+              entry_number: row.entry_number ?? 0,
+            };
+          });
 
         const remoteRows = (subsRes.data as Submission[]) || [];
         const mergedRows = [...remoteRows, ...localPending].sort(
@@ -279,6 +288,25 @@ const FieldWorkerReport = () => {
   }, [user, refreshKey, rangeStart.getTime(), rangeEnd.getTime(), activeProjectId, projectLoaded]);
 
   const totalSqFt = Math.round(submissions.reduce((sum, s) => sum + Number(s.sq_feet || 0), 0));
+  const isSyncing = submissions.some((s) => s.status === 'syncing' || s.status === 'queued');
+  const hasFailed = submissions.some((s) => s.status === 'failed');
+
+  const handleDownloadClick = (type: 'daily' | 'weekly') => {
+    if (submissions.length === 0) {
+      toast.error('No entries to download.');
+      return;
+    }
+    
+    if (isSyncing) {
+      toast.info('Your report is being generated, but some photos are still uploading. The report will update once sync finishes.', {
+        duration: 5000,
+      });
+    } else if (hasFailed) {
+      toast.error('Some entries failed to sync. Please fix them before downloading the final report.');
+    }
+    
+    openConfirmDialog();
+  };
 
   // Confirmation dialog handlers
   const openConfirmDialog = () => {
@@ -995,26 +1023,50 @@ const FieldWorkerReport = () => {
 
 
 
-          {/* Action buttons */}
+          {/* Sync Progress Banner */}
           <div className="space-y-3 pt-2">
             {tab === 'daily' && (
               <>
+                {isSyncing && (
+                  <div className="bg-blue-50 border border-blue-200 text-blue-700 text-sm px-4 py-3 rounded-lg flex gap-3 mb-3">
+                    <Loader2 className="w-5 h-5 shrink-0 animate-spin text-blue-500" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">Syncing Photos...</p>
+                      <p className="text-xs opacity-90">Some entries are still uploading. You can download the report now, or wait a moment for the high-resolution photos to finish syncing.</p>
+                    </div>
+                  </div>
+                )}
+                {hasFailed && (
+                  <div className="bg-amber-50 border border-amber-200 text-amber-700 text-sm px-4 py-3 rounded-lg flex gap-3 mb-3">
+                    <WifiOff className="w-5 h-5 shrink-0 text-amber-500" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">Sync Error</p>
+                      <p className="text-xs opacity-90">Some entries failed to sync. Please retry from the dashboard to ensure your report is complete.</p>
+                    </div>
+                  </div>
+                )}
                 <Button
-                  onClick={openConfirmDialog}
-                  disabled={!!generating}
+                  onClick={() => handleDownloadClick('daily')}
+                  disabled={!!generating || submissions.length === 0}
                   className="w-full h-14 text-base font-semibold"
                 >
                   {generating === 'daily-pdf' ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : <FileDown className="w-5 h-5 mr-2" />}
-                  {generating === 'daily-pdf' ? 'Generating…' : 'Download Daily Report (.pdf)'}
+                  {generating === 'daily-pdf' ? 'Generating…' : 
+                   isSyncing ? 'Download Daily Report (Syncing...)' :
+                   hasFailed ? 'Download Daily Report (Sync Error)' :
+                   'Download Daily Report (.pdf)'}
                 </Button>
                 <Button
                   variant="outline"
                   onClick={downloadDailyDocx}
-                  disabled={!!generating}
+                  disabled={!!generating || submissions.length === 0}
                   className="w-full h-12 text-base"
                 >
                   {generating === 'docx' ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : <FileDown className="w-5 h-5 mr-2" />}
-                  {generating === 'docx' ? 'Generating…' : 'Download Daily Report (.docx)'}
+                  {generating === 'docx' ? 'Generating…' : 
+                   isSyncing ? 'Download Daily Report (Syncing...)' :
+                   hasFailed ? 'Download Daily Report (Sync Error)' :
+                   'Download Daily Report (.docx)'}
                 </Button>
                 <Button
                   variant="outline"
@@ -1030,22 +1082,45 @@ const FieldWorkerReport = () => {
 
             {tab === 'weekly' && (
               <>
+                {isSyncing && (
+                  <div className="bg-blue-50 border border-blue-200 text-blue-700 text-sm px-4 py-3 rounded-lg flex gap-3 mb-3">
+                    <Loader2 className="w-5 h-5 shrink-0 animate-spin text-blue-500" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">Syncing Weekly Data...</p>
+                      <p className="text-xs opacity-90">Your report is generating, but some photos are still uploading. The final report will update automatically once sync finishes.</p>
+                    </div>
+                  </div>
+                )}
+                {hasFailed && (
+                  <div className="bg-amber-50 border border-amber-200 text-amber-700 text-sm px-4 py-3 rounded-lg flex gap-3 mb-3">
+                    <WifiOff className="w-5 h-5 shrink-0 text-amber-500" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">Sync Issue</p>
+                      <p className="text-xs opacity-90">Some weekly entries failed to sync. Please ensure a stable connection to complete the report.</p>
+                    </div>
+                  </div>
+                )}
                 <Button
-                  onClick={openConfirmDialog}
-                  disabled={!!generating}
+                  onClick={() => handleDownloadClick('weekly')}
+                  disabled={!!generating || submissions.length === 0}
                   className="w-full h-14 text-base font-semibold"
                 >
                   {generating === 'pdf' ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : <Download className="w-5 h-5 mr-2" />}
-                  {generating === 'pdf' ? 'Generating…' : 'Download Weekly Report (.pdf)'}
+                  {generating === 'pdf' ? 'Generating…' : 
+                   isSyncing ? 'Download Weekly Report (Syncing...)' :
+                   hasFailed ? 'Download Weekly Report (Sync Error)' :
+                   'Download Weekly Report (.pdf)'}
                 </Button>
                 <Button
                   variant="outline"
                   onClick={downloadWeeklyPptx}
-                  disabled={!!generating}
+                  disabled={!!generating || submissions.length === 0}
                   className="w-full h-12 text-base"
                 >
                   {generating === 'pptx' ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : <Download className="w-5 h-5 mr-2" />}
-                  {generating === 'pptx' ? 'Generating…' : 'Download Weekly Photos (.pptx)'}
+                  {generating === 'pptx' ? 'Generating…' : 
+                   isSyncing ? 'Download Weekly Photos (Syncing...)' :
+                   'Download Weekly Photos (.pptx)'}
                 </Button>
                 <Button
                   variant="outline"

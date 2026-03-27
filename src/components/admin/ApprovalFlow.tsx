@@ -10,11 +10,12 @@ import { Check, X, FileText, ChevronDown, ChevronUp, Loader2 } from 'lucide-reac
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import SignatureCanvas from '@/components/SignatureCanvas';
+import { PHOTO_STORAGE_BUCKET } from '@/lib/constants';
 
 interface Props {
   pendingStatus: string;
   approvedStatus: string;
-  signatureField: 'se_signed_photo_url' | 'zsm_signed_photo_url';
+  signatureField: 'supervisor_signed_url' | 'manager_signed_url';
   roleLabel: string;
   lockOnApprove?: boolean;
 }
@@ -94,12 +95,12 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
       const blob = await (await fetch(signatureDataUrl)).blob();
       const path = `${user.id}/signatures/${Date.now()}_${roleLabel}.png`;
       const { error: uploadErr } = await supabase.storage
-        .from('photos')
+        .from(PHOTO_STORAGE_BUCKET)
         .upload(path, blob, { contentType: 'image/png' });
 
       if (uploadErr) throw uploadErr;
 
-      const { data: urlData } = supabase.storage.from('photos').getPublicUrl(path);
+      const { data: urlData } = supabase.storage.from(PHOTO_STORAGE_BUCKET).getPublicUrl(path);
       const signatureUrl = urlData.publicUrl;
 
       // Update report

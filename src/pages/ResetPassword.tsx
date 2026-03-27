@@ -1,3 +1,4 @@
+import { REDIRECT_DELAY_MS } from "@/lib/constants";
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -53,7 +54,7 @@ const ResetPassword = () => {
       if (error) throw error;
       setSuccess(true);
       toast.success('Password updated successfully!');
-      setTimeout(() => navigate('/login'), 2000);
+      setTimeout(() => navigate('/login'), REDIRECT_DELAY_MS);
     } catch (error: any) {
       toast.error(error.message || 'Failed to reset password');
     } finally {

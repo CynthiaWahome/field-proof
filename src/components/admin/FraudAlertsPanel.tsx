@@ -13,6 +13,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { FRAUD_TYPES as FRAUD_CONSTANTS } from '@/lib/constants';
 
 interface FraudFlag {
   id: string;
@@ -27,10 +28,10 @@ interface FraudFlag {
 }
 
 const FRAUD_TYPES = [
-  { key: 'duplicate_image', label: 'Duplicate Image', icon: ImageOff, color: 'text-destructive' },
-  { key: 'gps_mismatch', label: 'GPS Mismatch', icon: MapPinOff, color: 'text-[hsl(var(--warning))]' },
-  { key: 'outlier_dimensions', label: 'Outlier Dimensions', icon: Ruler, color: 'text-primary' },
-  { key: 'manual', label: 'Manual Flag', icon: AlertTriangle, color: 'text-muted-foreground' },
+  { key: FRAUD_CONSTANTS.DUPLICATE_IMAGE, label: 'Duplicate Image', icon: ImageOff, color: 'text-destructive' },
+  { key: FRAUD_CONSTANTS.GPS_MISMATCH, label: 'GPS Mismatch', icon: MapPinOff, color: 'text-[hsl(var(--warning))]' },
+  { key: FRAUD_CONSTANTS.OUTLIER_DIMENSIONS, label: 'Outlier Dimensions', icon: Ruler, color: 'text-primary' },
+  { key: FRAUD_CONSTANTS.MANUAL, label: 'Manual Flag', icon: AlertTriangle, color: 'text-muted-foreground' },
 ];
 
 const FraudAlertsPanel = () => {

@@ -43,7 +43,7 @@ async function fetchImageAsset(url: string, retries = 2): Promise<{ buf: ArrayBu
       return { buf, mimeType, type };
     } catch (err) {
       lastError = err;
-      if (i < retries) await new Promise((r) => setTimeout(r, 500));
+      if (i < retries) await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
     }
   }
   console.error(`Failed to fetch image for DOCX after ${retries} retries:`, url, lastError);
@@ -114,6 +114,8 @@ const ALL_BORDERS = {
   right: BORDER,
 };
 
+import { PHOTO_MAX_W, PHOTO_MAX_H, RETRY_DELAY_MS } from './constants';
+
 export async function generateDailyDocx(
   submissions: DailySubmission[],
   _area: string,
@@ -138,8 +140,6 @@ export async function generateDailyDocx(
     })
   );
 
-  const PHOTO_MAX_W = 240;
-  const PHOTO_MAX_H = 180;
   const children: (Paragraph | Table)[] = [];
 
   const BORDER_NONE = { style: BorderStyle.NONE, size: 0, color: 'auto' };

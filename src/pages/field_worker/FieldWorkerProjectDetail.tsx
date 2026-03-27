@@ -19,6 +19,7 @@ import ListPagination from '@/components/ListPagination';
 import { db } from '@/lib/db';
 import { onSyncChange } from '@/lib/sync';
 import { toast } from 'sonner';
+import { mapOfflineSubmissionToUI } from '@/lib/mappers';
 
 interface Submission {
   id: string;
@@ -106,7 +107,7 @@ const FieldWorkerProjectDetail = () => {
 
     const [projRes, subsRes, localRows] = await Promise.all([
       supabase.from('field_worker_projects').select('*').eq('id', projectId).eq('field_worker_id', user.id).maybeSingle(),
-      supabase.from('submissions').select('id, shop_name, sq_feet, entry_number, status, before_photo_url, after_photo_url, created_at')
+      supabase.from('submissions').select('id, shop_name, sq_feet, entry_number, status, before_photo_url, after_photo_url, created_at, location_name')
         .eq('field_worker_project_id', projectId).eq('field_worker_id', user.id).order('created_at', { ascending: false }),
       db.submissions.where('field_worker_id').equals(user.id).toArray(),
     ]);
@@ -116,14 +117,7 @@ const FieldWorkerProjectDetail = () => {
     const localPending = localRows
       .filter((r) => ['queued', 'syncing', 'failed'].includes(r.status) && r.field_worker_project_id === projectId)
       .map((r) => ({
-        id: `local-${r.localId}`,
-        shop_name: r.shop_name,
-        sq_feet: r.sq_feet,
-        entry_number: r.entry_number ?? 0,
-        status: r.status,
-        before_photo_url: r.before_photo_blob instanceof Blob ? URL.createObjectURL(r.before_photo_blob) : null,
-        after_photo_url: r.after_photo_blob instanceof Blob ? URL.createObjectURL(r.after_photo_blob) : null,
-        created_at: r.created_at,
+        ...mapOfflineSubmissionToUI(r),
         source: 'local' as const,
         localId: r.id,
       }));
@@ -170,8 +164,15 @@ const FieldWorkerProjectDetail = () => {
   useEffect(() => {
     loadData();
     const unsub = onSyncChange(loadData);
-    return () => { unsub(); };
-  }, [loadData]);
+    return () => { 
+      unsub();
+      // Cleanup blob URLs to prevent memory leaks
+      allSubmissions.forEach(s => {
+        if (s.before_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.before_photo_url);
+        if (s.after_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.after_photo_url);
+      });
+    };
+  }, [loadData, allSubmissions]);
 
   const handleDeleteLocal = async (localId: number) => {
     try {

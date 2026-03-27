@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import FieldWorkerDashboard from './FieldWorkerDashboard';
+import FieldWorkerDashboard from '@/pages/field_worker/FieldWorkerDashboard';
 import { supabase } from '@/integrations/supabase/client';
 
 // Mock supabase
@@ -30,6 +30,7 @@ vi.mock('@/lib/auth', () => ({
 // Mock sync
 vi.mock('@/lib/sync', () => ({
   getPendingCount: vi.fn().mockResolvedValue(5),
+  getPendingStats: vi.fn().mockResolvedValue({ count: 5, mb: '1.2' }),
   getSyncStatus: vi.fn().mockResolvedValue({ isSyncing: false, lastSynced: null, queued: 0, failed: 0, synced: 0 }),
   onSyncChange: vi.fn(() => () => {}),
 }));

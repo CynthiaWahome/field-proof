@@ -181,17 +181,41 @@ const FieldWorkerDashboard = () => {
     }
   };
 
+  const [toggling, setToggling] = useState(false);
+
   const toggleActive = async (p: FieldWorkerProject) => {
+    if (toggling || !user) return;
+    setToggling(true);
+
     try {
-      if (!p.is_active && user) {
-        await supabase.from('field_worker_projects').update({ is_active: false } as any).eq('field_worker_id', user.id);
+      if (!p.is_active) {
+        // Atomic activation via RPC
+        const currentlyActive = projects.find(proj => proj.is_active && proj.id !== p.id);
+        
+        const { error } = await supabase.rpc('activate_project', { 
+          _project_id: p.id 
+        });
+        if (error) throw error;
+        
+        if (currentlyActive) {
+          toast.success(`"${currentlyActive.name}" paused. "${p.name}" is now active.`);
+        } else {
+          toast.success(`"${p.name}" is now active.`);
+        }
+      } else {
+        // Deactivate (Simple update)
+        const { error } = await supabase
+          .from('field_worker_projects')
+          .update({ is_active: false } as any)
+          .eq('id', p.id);
+        if (error) throw error;
+        toast.success(`"${p.name}" paused.`);
       }
-      const { error } = await supabase.from('field_worker_projects').update({ is_active: !p.is_active } as any).eq('id', p.id);
-      if (error) throw error;
-      toast.success(p.is_active ? 'Project paused' : 'Project is now active');
-      loadProjects();
+      await loadProjects();
     } catch (err: any) {
       toast.error(err.message || 'Failed to update project');
+    } finally {
+      setToggling(false);
     }
   };
 
@@ -352,8 +376,13 @@ const FieldWorkerDashboard = () => {
                     size="sm"
                     className="h-9 flex-1 text-xs"
                     onClick={() => toggleActive(p)}
+                    disabled={toggling}
                   >
-                    <Power className={`w-4 h-4 mr-1.5 ${p.is_active ? 'text-green-500' : ''}`} />
+                    {toggling ? (
+                      <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
+                    ) : (
+                      <Power className={`w-4 h-4 mr-1.5 ${p.is_active ? 'text-green-500' : ''}`} />
+                    )}
                     {p.is_active ? 'Pause' : 'Activate'}
                   </Button>
                   <Button

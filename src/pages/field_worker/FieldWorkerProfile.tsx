@@ -6,9 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Loader2, Camera, Save } from 'lucide-react';
+import { Loader2, Camera, Save, UserCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { profileSchema, getFieldErrors, validatePhoto } from '@/lib/validation';
+import { PHOTO_STORAGE_BUCKET, AVATAR_SIZE_LIMIT } from '@/lib/constants';
 
 const FieldWorkerProfile = () => {
   const { user } = useAuth();
@@ -52,8 +53,8 @@ const FieldWorkerProfile = () => {
       return;
     }
 
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error('Photo must be under 2MB');
+    if (file.size > AVATAR_SIZE_LIMIT) {
+      toast.error(`Photo must be under ${AVATAR_SIZE_LIMIT / (1024 * 1024)}MB`);
       return;
     }
 
@@ -63,13 +64,13 @@ const FieldWorkerProfile = () => {
       const path = `${user.id}/avatars/${Date.now()}.${ext}`;
 
       const { error: uploadError } = await supabase.storage
-        .from('photos')
+        .from(PHOTO_STORAGE_BUCKET)
         .upload(path, file, { upsert: true });
 
       if (uploadError) throw uploadError;
 
       const { data: urlData } = supabase.storage
-        .from('photos')
+        .from(PHOTO_STORAGE_BUCKET)
         .getPublicUrl(path);
 
       const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`;
@@ -144,10 +145,13 @@ const FieldWorkerProfile = () => {
           {/* Avatar */}
           <div className="flex flex-col items-center gap-3">
             <div className="relative">
-              <Avatar className="w-32 h-32 border-4 border-primary/20">
+              <Avatar className="w-32 h-32 border-4 border-primary/10 shadow-md">
                 <AvatarImage src={avatarUrl || undefined} alt={fullName} className="object-cover" />
-                <AvatarFallback className="text-4xl">{initials || '?'}</AvatarFallback>
+                <AvatarFallback className="text-4xl bg-primary/5 text-primary">
+                  {initials || <UserCircle className="w-16 h-16 text-primary/30" />}
+                </AvatarFallback>
               </Avatar>
+
               <label
                 className="absolute bottom-1 right-1 bg-primary text-primary-foreground rounded-full p-2.5 cursor-pointer hover:opacity-90 transition-opacity shadow-lg"
               >

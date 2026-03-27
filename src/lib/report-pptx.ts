@@ -1,5 +1,6 @@
 import PptxGenJS from 'pptxgenjs';
 import { ReportData, imageUrlToBase64 } from './report-data';
+import { PHOTO_MAX_W, PHOTO_MAX_H } from './constants';
 
 export async function generatePPTX(data: ReportData): Promise<Blob> {
   const pptx = new PptxGenJS();
