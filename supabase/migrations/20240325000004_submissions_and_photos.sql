@@ -89,8 +89,12 @@ INSERT INTO storage.buckets (id, name, public)
 VALUES ('photos', 'photos', true)
 ON CONFLICT (id) DO NOTHING;
 
--- STORAGE RLS FIX
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+-- STORAGE RLS
+-- NOTE: `ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY` was removed here.
+-- storage.objects is owned by supabase_storage_admin, not the migration role, so the
+-- statement fails with "must be owner of table objects (SQLSTATE 42501)". RLS is
+-- already enabled on that table by Supabase itself, so the statement was a no-op
+-- even where it did succeed.
 DROP POLICY IF EXISTS "Public Access" ON storage.objects;
 DROP POLICY IF EXISTS "Authenticated users can upload photos" ON storage.objects;
 CREATE POLICY "Public Access" ON storage.objects FOR SELECT USING (bucket_id = 'photos');
