@@ -41,3 +41,5 @@ pnpm-debug.log*
 supabase/.temp
 .supabase
 e2e_branch_test.js
+.vercel
+.env*.local

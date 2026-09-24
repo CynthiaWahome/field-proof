@@ -19,6 +19,7 @@ export interface OfflineSubmission {
   after_photo_hash?: string;
   latitude: number | null;
   longitude: number | null;
+  location_name?: string;
   captured_at: string;
   entry_number: number;
   status: 'queued' | 'syncing' | 'synced' | 'failed';

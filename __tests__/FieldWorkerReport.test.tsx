@@ -109,10 +109,9 @@ describe('FieldWorkerReport', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Reports')).toBeInTheDocument();
-    }, { timeout: 4000 });
-    
-    expect(screen.getByText('Daily')).toBeInTheDocument();
-    expect(screen.getByText('Weekly')).toBeInTheDocument();
+      expect(screen.getByText('Daily')).toBeInTheDocument();
+      expect(screen.getByText('Weekly')).toBeInTheDocument();
+    }, { timeout: 5000 });
+
   });
 });

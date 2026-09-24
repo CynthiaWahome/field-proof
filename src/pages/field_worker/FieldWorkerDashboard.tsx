@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { getPendingStats } from '@/lib/sync';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { useFieldWorkerProjects, FieldWorkerProject } from '@/hooks/use-field_worker-projects';
 import {
   Dialog,
   DialogContent,
@@ -19,25 +20,21 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 
-interface FieldWorkerProject {
-  id: string;
-  name: string;
-  county: string;
-  subcounty: string | null;
-  ward: string | null;
-  site_name: string | null;
-  supervisor_name: string | null;
-  manager_name: string | null;
-  is_active: boolean;
-  created_at: string;
-  submission_count: number;
-}
-
 const FieldWorkerDashboard = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [projects, setProjects] = useState<FieldWorkerProject[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    projects,
+    loading,
+    toggling,
+    deleting,
+    saving,
+    loadProjects,
+    toggleActive,
+    saveProject,
+    deleteProject
+  } = useFieldWorkerProjects();
+
   const [todayCount, setTodayCount] = useState(0);
   const [weeklySqFt, setWeeklySqFt] = useState(0);
   const [pending, setPending] = useState(0);
@@ -53,38 +50,6 @@ const FieldWorkerDashboard = () => {
   const [siteName, setSiteName] = useState('');
   const [supervisorName, setSupervisorName] = useState('');
   const [managerName, setManagerName] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const loadProjects = useCallback(async () => {
-    if (!user) { setLoading(false); return; }
-    const { data } = await supabase
-      .from('field_worker_projects')
-      .select('*')
-      .eq('field_worker_id', user.id)
-      .order('is_active', { ascending: false })
-      .order('created_at', { ascending: false });
-
-    if (data) {
-      const projectIds = data.map((p: any) => p.id);
-      const counts: Record<string, number> = {};
-
-      if (projectIds.length > 0) {
-        const { data: subs } = await supabase
-          .from('submissions')
-          .select('field_worker_project_id')
-          .in('field_worker_project_id', projectIds);
-
-        (subs || []).forEach((s: any) => {
-          counts[s.field_worker_project_id] = (counts[s.field_worker_project_id] || 0) + 1;
-        });
-      }
-
-      setProjects(
-        data.map((p: any) => ({ ...p, submission_count: counts[p.id] || 0 }))
-      );
-    }
-    setLoading(false);
-  }, [user]);
 
   useEffect(() => {
     getPendingStats().then(s => {
@@ -130,109 +95,44 @@ const FieldWorkerDashboard = () => {
 
   // Delete state
   const [deleteTarget, setDeleteTarget] = useState<FieldWorkerProject | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
   const openEdit = (p: FieldWorkerProject) => {
     setEditingId(p.id);
     setName(p.name);
-    setCounty((p as any).county || '');
-    setWard((p as any).ward || '');
-    setSiteName((p as any).site_name || '');
+    setCounty(p.county || '');
+    setSubcounty(p.subcounty || '');
+    setWard(p.ward || '');
+    setSiteName(p.site_name || '');
     setSupervisorName(p.supervisor_name || '');
     setManagerName(p.manager_name || '');
     setShowForm(true);
   };
 
   const handleSave = async () => {
-    if (!user || !name.trim() || !county.trim()) return;
-    setSaving(true);
-    try {
-      const payload = {
-        name: name.trim(),
-        county: county.trim(),
-        subcounty: subcounty.trim() || null,
-        ward: ward.trim() || null,
-        site_name: siteName.trim() || null,
-        supervisor_name: supervisorName.trim() || null,
-        manager_name: managerName.trim() || null,
-      };
+    const success = await saveProject({
+      name,
+      county,
+      subcounty,
+      ward,
+      siteName,
+      supervisorName,
+      managerName
+    }, editingId);
 
-      if (editingId) {
-        const { error } = await supabase.from('field_worker_projects').update(payload as any).eq('id', editingId);
-        if (error) throw error;
-        toast.success('Project updated!');
-      } else {
-        const { error } = await supabase.from('field_worker_projects').insert({
-          ...payload,
-          field_worker_id: user.id,
-        } as any);
-        if (error) throw error;
-        toast.success('Project created!');
-      }
+    if (success) {
       setName(''); setCounty(''); setSubcounty(''); setWard(''); setSiteName(''); setSupervisorName(''); setManagerName('');
       setEditingId(null);
       setShowForm(false);
-      loadProjects();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to save project');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const [toggling, setToggling] = useState(false);
-
-  const toggleActive = async (p: FieldWorkerProject) => {
-    if (toggling || !user) return;
-    setToggling(true);
-
-    try {
-      if (!p.is_active) {
-        // Atomic activation via RPC
-        const currentlyActive = projects.find(proj => proj.is_active && proj.id !== p.id);
-        
-        const { error } = await supabase.rpc('activate_project', { 
-          _project_id: p.id 
-        });
-        if (error) throw error;
-        
-        if (currentlyActive) {
-          toast.success(`"${currentlyActive.name}" paused. "${p.name}" is now active.`);
-        } else {
-          toast.success(`"${p.name}" is now active.`);
-        }
-      } else {
-        // Deactivate (Simple update)
-        const { error } = await supabase
-          .from('field_worker_projects')
-          .update({ is_active: false } as any)
-          .eq('id', p.id);
-        if (error) throw error;
-        toast.success(`"${p.name}" paused.`);
-      }
-      await loadProjects();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to update project');
-    } finally {
-      setToggling(false);
     }
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      const { error } = await supabase.rpc('delete_project_with_submissions' as any, { _project_id: deleteTarget.id } as any);
-      if (error) throw error;
-      toast.success('Project and linked submissions deleted');
+    const success = await deleteProject(deleteTarget.id);
+    if (success) {
       setDeleteTarget(null);
       setDeleteConfirmText('');
-      loadProjects();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to delete project');
-    } finally {
-      setDeleting(false);
     }
   };
 

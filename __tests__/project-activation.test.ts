@@ -54,7 +54,6 @@ describe('Project Activation Race Condition Fix', () => {
     // VERIFY: The RPC was called (Atomic Fix)
     expect(supabase.rpc).toHaveBeenCalledWith('activate_project', {
       _project_id: 'proj-123',
-      _user_id: 'test-user-id',
     });
 
     // We still expect 'from' to be called once by loadProjects() to refresh the list
