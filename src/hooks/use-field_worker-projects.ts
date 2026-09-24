@@ -88,8 +88,7 @@ export function useFieldWorkerProjects() {
         if (insertError) throw insertError;
 
         const { error: activateError } = await supabase.rpc('activate_project', {
-          _project_id: newProj.id,
-          _user_id: user.id
+          _project_id: newProj.id
         });
         
         if (activateError) throw activateError;
@@ -138,8 +137,7 @@ export function useFieldWorkerProjects() {
 
         // Atomic activation via RPC
         const { error } = await supabase.rpc('activate_project', { 
-          _project_id: project.id, 
-          _user_id: user.id 
+          _project_id: project.id
         });
         if (error) throw error;
 

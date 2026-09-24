@@ -13,6 +13,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { submissionSchema, validatePhoto, getFieldErrors } from '@/lib/validation';
 import { LocationFields } from '@/components/LocationFields';
 import { compressPhoto } from '@/lib/image-compression';
+import { reverseGeocode } from '@/hooks/use-reverse-geocode';
 
 const STEP_LABELS = ['Before Photo', 'After Photo', 'Shop Details', 'Dimensions', 'Review'];
 
@@ -60,6 +61,7 @@ const FieldWorkerSubmit = () => {
   // Location
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
+  const [locationName, setLocationName] = useState<string | undefined>(undefined);
   const [gpsLoading, setGpsLoading] = useState(true);
 
   // Validation errors
@@ -72,10 +74,18 @@ const FieldWorkerSubmit = () => {
   useEffect(() => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setLat(pos.coords.latitude);
-          setLng(pos.coords.longitude);
+        async (pos) => {
+          const { latitude, longitude } = pos.coords;
+          setLat(latitude);
+          setLng(longitude);
           setGpsLoading(false);
+          
+          try {
+            const addr = await reverseGeocode(latitude, longitude);
+            if (addr) setLocationName(addr);
+          } catch (e) {
+            console.error('Reverse geocode failed', e);
+          }
         },
         () => {
           toast.error('Could not get location — GPS is required');
@@ -91,7 +101,10 @@ const FieldWorkerSubmit = () => {
     if (user && projectId) {
       supabase
         .from('field_worker_projects')
-        .select('id, name, county, subcounty, ward, site_name, supervisor_name, manager_name')
+        .select(`
+          id, name, county, subcounty, ward, site_name, supervisor_name, manager_name,
+          allocations(id)
+        `)
         .eq('id', projectId)
         .eq('field_worker_id', user.id)
         .maybeSingle()
@@ -229,10 +242,14 @@ const FieldWorkerSubmit = () => {
 
       const nextEntryNumber = Math.max(remoteMax, localMax) + 1;
 
+      // Extract allocation_id if it exists
+      const allocationId = (project as any)?.allocations?.[0]?.id || (project as any)?.allocation_id;
+
       await db.submissions.add({
         localId: crypto.randomUUID(),
         field_worker_id: user.id,
         field_worker_project_id: projectId || undefined,
+        allocation_id: allocationId,
         shop_name: result.data.shopName,
         shop_phone: result.data.shopPhone || undefined,
         length_ft: result.data.length,
@@ -244,6 +261,7 @@ const FieldWorkerSubmit = () => {
         after_photo_hash: afterHash || undefined,
         latitude: lat,
         longitude: lng,
+        location_name: locationName,
         captured_at: new Date().toISOString(),
         entry_number: nextEntryNumber,
         status: 'queued',

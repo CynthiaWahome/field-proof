@@ -14,6 +14,7 @@ export function mapOfflineSubmissionToDB(item: OfflineSubmission, urls: { before
     photo_url: urls.before || item.before_photo_url || null, // Legacy compatibility
     latitude: item.latitude || null,
     longitude: item.longitude || null,
+    location_name: item.location_name || null,
     captured_at: item.captured_at || null,
     entry_number: item.entry_number || 1,
     status: 'pending',
@@ -52,6 +53,7 @@ export function mapOfflineSubmissionToUI(row: OfflineSubmission) {
     height_ft: row.height_ft,
     latitude: row.latitude,
     longitude: row.longitude,
+    location_name: row.location_name || null,
     before_photo_url: beforeBlobUrl || row.before_photo_url || null,
     after_photo_url: afterBlobUrl || row.after_photo_url || null,
     created_at: row.created_at,

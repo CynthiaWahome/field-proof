@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { onSyncChange } from '@/lib/sync';
 import { Card, CardContent } from '@/components/ui/card';
+import { mapOfflineSubmissionToUI } from '@/lib/mappers';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -186,8 +187,15 @@ const FieldWorkerReport = () => {
 
   useEffect(() => {
     const unsub = onSyncChange(() => setRefreshKey((prev) => prev + 1));
-    return unsub;
-  }, []);
+    return () => {
+      unsub();
+      // Cleanup blob URLs to prevent memory leaks
+      submissions.forEach(s => {
+        if (s.before_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.before_photo_url);
+        if (s.after_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.after_photo_url);
+      });
+    };
+  }, [submissions]);
 
   // Refresh project data when page mounts (to get latest from database)
   useEffect(() => {
@@ -249,30 +257,7 @@ const FieldWorkerReport = () => {
             return created >= rangeStart.getTime() && created <= rangeEnd.getTime();
           })
           .filter((row) => !activeProjectId || row.field_worker_project_id === activeProjectId)
-          .map((row) => {
-            // Create blob URLs so photos render even when not yet synced
-            const beforeBlobUrl = row.before_photo_blob instanceof Blob
-              ? URL.createObjectURL(row.before_photo_blob)
-              : null;
-            const afterBlobUrl = row.after_photo_blob instanceof Blob
-              ? URL.createObjectURL(row.after_photo_blob)
-              : null;
-            return {
-              id: `local-${row.localId}`,
-              shop_name: row.shop_name,
-              shop_phone: null,
-              sq_feet: row.sq_feet,
-              length_ft: row.length_ft,
-              height_ft: row.height_ft,
-              latitude: row.latitude,
-              longitude: row.longitude,
-              before_photo_url: beforeBlobUrl,
-              after_photo_url: afterBlobUrl,
-              created_at: row.created_at,
-              status: row.status,
-              entry_number: row.entry_number ?? 0,
-            };
-          });
+          .map((row) => mapOfflineSubmissionToUI(row) as Submission);
 
         const remoteRows = (subsRes.data as Submission[]) || [];
         const mergedRows = [...remoteRows, ...localPending].sort(

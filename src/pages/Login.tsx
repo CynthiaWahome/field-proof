@@ -111,7 +111,7 @@ const Login = () => {
           email,
           password,
           options: {
-            data: { full_name: fullName, phone },
+            data: { full_name: fullName, fullName, phone },
             emailRedirectTo: window.location.origin,
           },
         });

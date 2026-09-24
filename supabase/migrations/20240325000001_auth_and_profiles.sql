@@ -27,24 +27,29 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  _full_name TEXT;
+  _phone     TEXT;
 BEGIN
-  INSERT INTO public.profiles (user_id, first_name, phone)
-  VALUES (
-    NEW.id,
-    COALESCE(
-      NULLIF(TRIM(NEW.raw_user_meta_data->>'full_name'),  ''),
-      NULLIF(TRIM(NEW.raw_user_meta_data->>'first_name'), ''),
-      SPLIT_PART(NEW.email, '@', 1)
-    ),
-    NULLIF(TRIM(NEW.raw_user_meta_data->>'phone'), '')
-  )
+  -- Extract metadata with fallbacks
+  _full_name := COALESCE(
+    NULLIF(TRIM(NEW.raw_user_meta_data->>'full_name'), ''),
+    NULLIF(TRIM(NEW.raw_user_meta_data->>'fullName'),  ''),
+    NULLIF(TRIM(NEW.raw_user_meta_data->>'first_name'), ''),
+    SPLIT_PART(NEW.email, '@', 1)
+  );
+  
+  _phone := NULLIF(TRIM(NEW.raw_user_meta_data->>'phone'), '');
+
+  INSERT INTO public.profiles (user_id, first_name, full_name, phone)
+  VALUES (NEW.id, _full_name, _full_name, _phone)
   ON CONFLICT (user_id) DO NOTHING;
 
   INSERT INTO public.user_roles (user_id, role)
   VALUES (NEW.id, 'field_worker')
   ON CONFLICT (user_id, role) DO NOTHING;
 
-  RETURN NEW; -- Email confirmed trigger removed for standard verification
+  RETURN NEW;
 END;
 $$;
 
