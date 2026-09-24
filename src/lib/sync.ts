@@ -2,7 +2,7 @@ import { db, OfflineSubmission } from './db';
 import { supabase } from '@/integrations/supabase/client';
 import { compressPhoto } from './image-compression';
 import { mapOfflineSubmissionToDB } from './mappers';
-import { SYNC_TIMEOUT_MS, SYNC_INTERVAL_MS, INITIAL_SYNC_DELAY_MS, PHOTO_STORAGE_BUCKET, COMPRESSION_SKIP_THRESHOLD } from './constants';
+import { SYNC_TIMEOUT_MS, SYNC_INTERVAL_MS, INITIAL_SYNC_DELAY_MS, COMPRESSION_SKIP_THRESHOLD } from './constants';
 
 const withTimeout = async <T>(promiseLike: PromiseLike<T>, timeoutMs = SYNC_TIMEOUT_MS): Promise<T> => {
   let timeoutId: number | undefined;
@@ -36,18 +36,53 @@ async function ensureCompressed(blob: Blob): Promise<Blob> {
   return compressed instanceof Blob ? compressed : new Blob([compressed], { type: compressed.type });
 }
 
-async function uploadPhoto(blob: Blob, field_workerId: string, filename: string): Promise<string> {
-  const path = `${field_workerId}/${Date.now()}_${filename}`;
-  console.log('Uploading photo to Supabase Storage:', { path, blobSize: blob.size, blobType: blob.type });
+export interface PhotoUploadResult {
+  url: string;
+  /** SHA-256 the SERVER computed from the bytes it received. Authoritative. */
+  serverHash: string;
+  /** SHA-256 this device computed from the bytes it sent. A claim. */
+  clientHash: string;
+  /** True when the two disagree. Flagged for review, never a hard failure. */
+  mismatch: boolean;
+}
+
+async function uploadPhoto(blob: Blob, filename: string): Promise<PhotoUploadResult> {
+  // Hash the exact bytes about to leave this device. Hashing earlier -- at
+  // capture, before ensureCompressed may have rewritten the blob -- would
+  // describe a file that never reached the server.
+  const clientHash = await hashBlob(blob);
+
+  const form = new FormData();
+  form.append('file', new File([blob], filename, { type: blob.type || 'image/jpeg' }));
+  form.append('client_hash', clientHash);
+  form.append('filename', filename);
+
+  // Uploads go through the Edge Function rather than straight to Storage, so
+  // that the hash on record is derived from bytes the server actually saw.
   const { data, error } = await withTimeout(
-    supabase.storage.from(PHOTO_STORAGE_BUCKET).upload(path, blob, { contentType: blob.type })
+    supabase.functions.invoke('upload-photo', { body: form })
   );
+
   if (error) {
-    console.error('Supabase Storage upload error:', error);
-    throw error;
+    console.error('upload-photo failed:', error);
+    throw new Error(`Photo upload failed: ${error.message ?? 'unknown error'}`);
   }
-  const { data: urlData } = supabase.storage.from(PHOTO_STORAGE_BUCKET).getPublicUrl(path);
-  return urlData.publicUrl;
+  if (!data?.url || !data?.server_hash) {
+    throw new Error('Photo upload returned no URL or hash.');
+  }
+
+  if (data.hash_mismatch) {
+    // Not fatal. The server hash is what gets stored either way; this is
+    // recorded so a reviewer can see the disagreement.
+    console.warn('Photo hash mismatch', { client: clientHash, server: data.server_hash });
+  }
+
+  return {
+    url: data.url,
+    serverHash: data.server_hash,
+    clientHash,
+    mismatch: Boolean(data.hash_mismatch),
+  };
 }
 
 // ---- Sync one submission ----
@@ -59,15 +94,29 @@ async function syncSubmission(item: OfflineSubmission) {
     let before_photo_url = item.before_photo_url || null;
     let after_photo_url = item.after_photo_url || null;
 
+    // Hashes are filled in by the upload, so they have to be threaded into the
+    // insert payload rather than read off the stale in-memory `item`.
+    const hashes: Partial<OfflineSubmission> = {};
+    let hashMismatch = item.photo_hash_mismatch ?? false;
+
     // Stateful Checkpoint: Only upload if we don't have a cached URL already
     if (item.before_photo_blob && !before_photo_url) {
       if (!(item.before_photo_blob instanceof Blob)) {
         throw new Error('Before photo is corrupted in offline storage. Please re-capture and submit again.');
       }
       const safeBlob = await ensureCompressed(item.before_photo_blob);
-      before_photo_url = await uploadPhoto(safeBlob, item.field_worker_id, 'before.jpg');
-      // Cache URL immediately so if next step fails, we don't re-upload
-      await db.submissions.update(item.id!, { before_photo_url });
+      const beforeUpload = await uploadPhoto(safeBlob, 'before.jpg');
+      before_photo_url = beforeUpload.url;
+      hashes.before_photo_hash = beforeUpload.serverHash;
+      hashes.before_photo_client_hash = beforeUpload.clientHash;
+      hashMismatch = hashMismatch || beforeUpload.mismatch;
+      // Cache URL and hashes immediately so if the next step fails we don't re-upload
+      await db.submissions.update(item.id!, {
+        before_photo_url,
+        before_photo_hash: beforeUpload.serverHash,
+        before_photo_client_hash: beforeUpload.clientHash,
+        photo_hash_mismatch: hashMismatch,
+      });
     }
 
     if (item.after_photo_blob && !after_photo_url) {
@@ -75,13 +124,25 @@ async function syncSubmission(item: OfflineSubmission) {
         throw new Error('After photo is corrupted in offline storage. Please re-capture and submit again.');
       }
       const safeBlob = await ensureCompressed(item.after_photo_blob);
-      after_photo_url = await uploadPhoto(safeBlob, item.field_worker_id, 'after.jpg');
-      // Cache URL immediately
-      await db.submissions.update(item.id!, { after_photo_url });
+      const afterUpload = await uploadPhoto(safeBlob, 'after.jpg');
+      after_photo_url = afterUpload.url;
+      hashes.after_photo_hash = afterUpload.serverHash;
+      hashes.after_photo_client_hash = afterUpload.clientHash;
+      hashMismatch = hashMismatch || afterUpload.mismatch;
+      // Cache URL and hashes immediately
+      await db.submissions.update(item.id!, {
+        after_photo_url,
+        after_photo_hash: afterUpload.serverHash,
+        after_photo_client_hash: afterUpload.clientHash,
+        photo_hash_mismatch: hashMismatch,
+      });
     }
 
     // Use Mapper for DRY insertion payload
-    const insertData = mapOfflineSubmissionToDB(item, { before: before_photo_url, after: after_photo_url });
+    const insertData = mapOfflineSubmissionToDB(
+      { ...item, ...hashes, photo_hash_mismatch: hashMismatch },
+      { before: before_photo_url, after: after_photo_url }
+    );
 
     const doInsert = async (payload: any) =>
       withTimeout(

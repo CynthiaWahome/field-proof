@@ -11,6 +11,14 @@ export function mapOfflineSubmissionToDB(item: OfflineSubmission, urls: { before
     height_ft: item.height_ft || null,
     before_photo_url: urls.before || item.before_photo_url || null,
     after_photo_url: urls.after || item.after_photo_url || null,
+    // Server-computed, authoritative. Absent until the upload-photo function
+    // has run, which is why these are mapped from the record rather than
+    // recomputed here.
+    before_photo_hash: item.before_photo_hash || null,
+    after_photo_hash: item.after_photo_hash || null,
+    before_photo_client_hash: item.before_photo_client_hash || null,
+    after_photo_client_hash: item.after_photo_client_hash || null,
+    photo_hash_mismatch: item.photo_hash_mismatch ?? false,
     photo_url: urls.before || item.before_photo_url || null, // Legacy compatibility
     latitude: item.latitude || null,
     longitude: item.longitude || null,
