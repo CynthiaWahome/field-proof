@@ -1,0 +1,60 @@
+name: PR Checks
+
+# Every pull request into dev must prove itself here. Until this existed, every
+# PR asserted "tests pass" on the author's word and nothing verified it.
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+
+concurrency:
+  # A new push to the same PR cancels the previous run rather than queueing.
+  group: pr-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: lint · test · build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # `npm ci` rather than `npm install` on purpose. `ci` refuses to run when
+      # package.json and package-lock.json disagree, instead of silently
+      # reconciling them. That exact drift (lockfile said vite 8, manifest said
+      # ^6) sat in this repo for months precisely because nothing ran `ci`.
+      - name: Install dependencies
+        run: npm ci
+
+      # Non-blocking on purpose, for now. Lint currently reports 123 errors,
+      # 120 of which are a single rule (@typescript-eslint/no-explicit-any),
+      # concentrated in the files that worked around the stale generated types.
+      # Making it blocking on day one would paint every PR red and the check
+      # would be switched off within a week. Burn-down is tracked in #55, and this
+      # flips to blocking once the count is zero.
+      - name: Lint (reporting only -- backlog tracked in #55)
+        run: npm run lint
+        continue-on-error: true
+
+      - name: Test
+        run: npm test
+
+      # Placeholder Supabase values. Vite inlines VITE_* at build time, and
+      # CI has no .env -- without these the bundle bakes in `undefined`, which
+      # is the exact failure that white-screened production earlier. The build
+      # itself does not execute client.ts, so it would pass either way; these
+      # make the artifact honest rather than the build green. Never used to
+      # reach a real project.
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://placeholder.supabase.co
+          VITE_SUPABASE_ANON_KEY: placeholder-anon-key-for-build-only
