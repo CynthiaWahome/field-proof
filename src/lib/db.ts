@@ -15,8 +15,15 @@ export interface OfflineSubmission {
   after_photo_blob?: Blob;
   before_photo_url?: string;
   after_photo_url?: string;
+  // Hash the DEVICE computed. A claim, not evidence -- the device controls both
+  // the photo and the number describing it.
+  before_photo_client_hash?: string;
+  after_photo_client_hash?: string;
+  // Hash the SERVER computed from the bytes it received, via the upload-photo
+  // Edge Function. Authoritative. Populated at sync time, not at capture.
   before_photo_hash?: string;
   after_photo_hash?: string;
+  photo_hash_mismatch?: boolean;
   latitude: number | null;
   longitude: number | null;
   location_name?: string;

@@ -257,8 +257,10 @@ const FieldWorkerSubmit = () => {
         sq_feet: result.data.length * result.data.height,
         before_photo_blob: beforePhoto || undefined,
         after_photo_blob: afterPhoto || undefined,
-        before_photo_hash: beforeHash || undefined,
-        after_photo_hash: afterHash || undefined,
+        // Capture-time hashes are the device's claim. sync.ts re-hashes the
+        // exact bytes it uploads and the server hashes what it receives.
+        before_photo_client_hash: beforeHash || undefined,
+        after_photo_client_hash: afterHash || undefined,
         latitude: lat,
         longitude: lng,
         location_name: locationName,
