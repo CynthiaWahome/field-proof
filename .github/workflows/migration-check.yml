@@ -1,0 +1,115 @@
+name: Migration Check
+
+# Forces the whole migration series to apply from an empty database on every
+# change. This is the check that was missing when 00000000000000_master_schema.sql
+# was committed: it was unrunnable from the day it landed (a schema dump
+# concatenated with the migrations that produced it, so every table was created
+# twice) and nothing noticed for six months, until someone finally ran
+# `db reset` by hand and hit `relation "companies" already exists`.
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/migration-check.yml'
+  push:
+    branches: [dev]
+    paths:
+      - 'supabase/**'
+
+concurrency:
+  group: migration-check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apply-from-scratch:
+    name: migrations apply cleanly from zero
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # This runs entirely in Docker ON THE RUNNER. It never connects to the
+      # hosted Supabase project -- no secrets, no network, nothing shared. The
+      # whole stack is created and destroyed inside this job, which is why the
+      # workflow needs no credentials at all. `project_id` in config.toml only
+      # names the local containers; it is not a connection.
+      #
+      # Why the full Supabase stack rather than a bare `postgres:17` service
+      # container: these migrations reference auth.users, storage.buckets,
+      # auth.uid() and auth.role(). Those schemas are created by Supabase's own
+      # services, not by Postgres. Against plain Postgres the very first
+      # migration dies on `relation "auth.users" does not exist`.
+      #
+      # We could hand-create stub auth/storage schemas to make bare Postgres
+      # work, but then the tests pass against a fake that drifts from the real
+      # thing -- which is the failure mode this workflow exists to catch.
+      - name: Start Supabase and apply all migrations
+        run: supabase start
+
+      # Belt and braces: db reset drops and replays from zero, so a migration
+      # that only works against an already-populated database is caught here.
+      - name: Replay migrations from an empty database
+        run: supabase db reset
+
+      # Guards the class of bug we shipped in 20240325000007: an immutability
+      # trigger whose array append was malformed. It still blocked writes, but
+      # by raising a Postgres internal error instead of its own message --
+      # working by accident. Asserting on the message catches that.
+      - name: Verify submission immutability actually holds
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+
+          psql "$DB" -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
+          VALUES ('11111111-1111-1111-1111-111111111111','00000000-0000-0000-0000-000000000000',
+                  'authenticated','authenticated','ci@example.com','x',now(),now());
+
+          INSERT INTO public.submissions (id, field_worker_id, shop_name, latitude, status)
+          VALUES ('22222222-2222-2222-2222-222222222222','11111111-1111-1111-1111-111111111111',
+                  'CI Shop', -1.3000, 'pending');
+          SQL
+
+          echo "--- evidence must be immutable ---"
+          if psql "$DB" -v ON_ERROR_STOP=1 -c \
+            "UPDATE public.submissions SET latitude = -1.2921, status = 'pending'
+             WHERE id = '22222222-2222-2222-2222-222222222222';" 2>/tmp/err; then
+            echo "::error::Evidence was mutable -- the immutability trigger did not fire"
+            exit 1
+          fi
+          grep -q "Submission evidence is immutable" /tmp/err || {
+            echo "::error::Update was blocked, but not by the immutability guard. Got:"
+            cat /tmp/err
+            exit 1
+          }
+          echo "blocked correctly: $(grep -o 'Attempted to change: [a-z_]*' /tmp/err)"
+
+          echo "--- evidence must not be deletable ---"
+          if psql "$DB" -v ON_ERROR_STOP=1 -c \
+            "DELETE FROM public.submissions
+             WHERE id = '22222222-2222-2222-2222-222222222222';" 2>/tmp/err2; then
+            echo "::error::Evidence was deletable"
+            exit 1
+          fi
+          grep -q "Evidence is permanent" /tmp/err2 || {
+            echo "::error::Delete was blocked, but not by the delete guard. Got:"
+            cat /tmp/err2
+            exit 1
+          }
+          echo "blocked correctly: deletes refused"
+
+          echo "--- reviewers must still be able to approve ---"
+          psql "$DB" -v ON_ERROR_STOP=1 -c \
+            "UPDATE public.submissions SET status = 'approved'
+             WHERE id = '22222222-2222-2222-2222-222222222222';"
+          echo "reviewer approve still works"
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop
