@@ -90,11 +90,11 @@ Deno.serve(async (req) => {
 
     if (uploadError) return json({ error: `Upload failed: ${uploadError.message}` }, 500);
 
-    const { data: urlData } = admin.storage.from(BUCKET).getPublicUrl(path);
-
+    // No public URL is returned. The bucket is private as of
+    // 20240325000009, so getPublicUrl() would produce a link that 404s.
+    // Callers store the path and sign it on demand via lib/photo-urls.
     return json({
       path,
-      url: urlData.publicUrl,
       server_hash: serverHash,
       client_hash: clientHash,
       hash_mismatch: mismatch,

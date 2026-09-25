@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth';
 import ListPagination from '@/components/ListPagination';
 
 import { PAGE_SIZE } from '@/lib/constants';
+import { withResolvedPhotos } from '@/lib/photo-urls';
 // ...
 // const PAGE_SIZE = 20; // Removed
 
@@ -25,7 +26,7 @@ const SubmissionsPage = () => {
       .select('*', { count: 'exact' })
       .order('created_at', { ascending: false })
       .range(from, from + PAGE_SIZE - 1);
-    setSubmissions(data || []);
+    setSubmissions(await withResolvedPhotos(data || []));
     setCount(total || 0);
   }, []);
 

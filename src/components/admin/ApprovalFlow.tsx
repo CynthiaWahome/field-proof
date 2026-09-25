@@ -10,7 +10,8 @@ import { Check, X, FileText, ChevronDown, ChevronUp, Loader2 } from 'lucide-reac
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import SignatureCanvas from '@/components/SignatureCanvas';
-import { PHOTO_STORAGE_BUCKET } from '@/lib/constants';
+import { withResolvedPhotos } from '@/lib/photo-urls';
+import { uploadPhoto } from '@/lib/sync';
 
 interface Props {
   pendingStatus: string;
@@ -66,7 +67,7 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
       .lte('captured_at', report.week_end + 'T23:59:59')
       .order('entry_number', { ascending: true });
 
-    setSubmissions(data || []);
+    setSubmissions(await withResolvedPhotos(data || []));
     setLoadingSubs(false);
   };
 
@@ -91,17 +92,15 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
     setSaving(true);
 
     try {
-      // Upload signature image
+      // Upload the signature through the same Edge Function the field app
+      // uses. A signature is part of the approval record -- it deserves the
+      // same server-computed hash as any other evidence, and since the bucket
+      // is private (20240325000009) there is no direct write path left anyway.
+      //
+      // What gets stored is the storage path, not a URL. Signed URLs expire,
+      // so persisting one would leave a dead link on the report.
       const blob = await (await fetch(signatureDataUrl)).blob();
-      const path = `${user.id}/signatures/${Date.now()}_${roleLabel}.png`;
-      const { error: uploadErr } = await supabase.storage
-        .from(PHOTO_STORAGE_BUCKET)
-        .upload(path, blob, { contentType: 'image/png' });
-
-      if (uploadErr) throw uploadErr;
-
-      const { data: urlData } = supabase.storage.from(PHOTO_STORAGE_BUCKET).getPublicUrl(path);
-      const signatureUrl = urlData.publicUrl;
+      const { path: signatureUrl } = await uploadPhoto(blob, `signature_${roleLabel}.png`);
 
       // Update report
       const updateData: any = {

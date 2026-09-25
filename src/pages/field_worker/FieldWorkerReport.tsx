@@ -37,6 +37,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { withResolvedPhotos } from '@/lib/photo-urls';
 
 interface Submission {
   id: string;
@@ -249,7 +250,7 @@ const FieldWorkerReport = () => {
       remoteQuery,
       db.submissions.where('field_worker_id').equals(user.id).toArray(),
     ])
-      .then(([subsRes, localRows]) => {
+      .then(async ([subsRes, localRows]) => {
         const localPending = localRows
           .filter((row) => ['queued', 'syncing', 'failed'].includes(row.status))
           .filter((row) => {
@@ -260,8 +261,13 @@ const FieldWorkerReport = () => {
           .map((row) => mapOfflineSubmissionToUI(row) as Submission);
 
         const remoteRows = (subsRes.data as Submission[]) || [];
-        const mergedRows = [...remoteRows, ...localPending].sort(
-          (a, b) => (a.entry_number || 0) - (b.entry_number || 0)
+        // Private bucket: remote rows need signed URLs before they render or
+        // get embedded into PPTX/DOCX. localPending carries blob: previews,
+        // which withResolvedPhotos passes through untouched.
+        const mergedRows = await withResolvedPhotos(
+          [...remoteRows, ...localPending].sort(
+            (a, b) => (a.entry_number || 0) - (b.entry_number || 0)
+          )
         );
         setSubmissions(mergedRows);
       })

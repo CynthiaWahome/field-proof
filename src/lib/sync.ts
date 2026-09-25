@@ -37,7 +37,8 @@ async function ensureCompressed(blob: Blob): Promise<Blob> {
 }
 
 export interface PhotoUploadResult {
-  url: string;
+  /** Storage key, not a URL. The bucket is private; sign it via lib/photo-urls. */
+  path: string;
   /** SHA-256 the SERVER computed from the bytes it received. Authoritative. */
   serverHash: string;
   /** SHA-256 this device computed from the bytes it sent. A claim. */
@@ -46,7 +47,7 @@ export interface PhotoUploadResult {
   mismatch: boolean;
 }
 
-async function uploadPhoto(blob: Blob, filename: string): Promise<PhotoUploadResult> {
+export async function uploadPhoto(blob: Blob, filename: string): Promise<PhotoUploadResult> {
   // Hash the exact bytes about to leave this device. Hashing earlier -- at
   // capture, before ensureCompressed may have rewritten the blob -- would
   // describe a file that never reached the server.
@@ -67,8 +68,8 @@ async function uploadPhoto(blob: Blob, filename: string): Promise<PhotoUploadRes
     console.error('upload-photo failed:', error);
     throw new Error(`Photo upload failed: ${error.message ?? 'unknown error'}`);
   }
-  if (!data?.url || !data?.server_hash) {
-    throw new Error('Photo upload returned no URL or hash.');
+  if (!data?.path || !data?.server_hash) {
+    throw new Error('Photo upload returned no path or hash.');
   }
 
   if (data.hash_mismatch) {
@@ -78,7 +79,7 @@ async function uploadPhoto(blob: Blob, filename: string): Promise<PhotoUploadRes
   }
 
   return {
-    url: data.url,
+    path: data.path,
     serverHash: data.server_hash,
     clientHash,
     mismatch: Boolean(data.hash_mismatch),
@@ -106,7 +107,7 @@ async function syncSubmission(item: OfflineSubmission) {
       }
       const safeBlob = await ensureCompressed(item.before_photo_blob);
       const beforeUpload = await uploadPhoto(safeBlob, 'before.jpg');
-      before_photo_url = beforeUpload.url;
+      before_photo_url = beforeUpload.path;
       hashes.before_photo_hash = beforeUpload.serverHash;
       hashes.before_photo_client_hash = beforeUpload.clientHash;
       hashMismatch = hashMismatch || beforeUpload.mismatch;
@@ -125,7 +126,7 @@ async function syncSubmission(item: OfflineSubmission) {
       }
       const safeBlob = await ensureCompressed(item.after_photo_blob);
       const afterUpload = await uploadPhoto(safeBlob, 'after.jpg');
-      after_photo_url = afterUpload.url;
+      after_photo_url = afterUpload.path;
       hashes.after_photo_hash = afterUpload.serverHash;
       hashes.after_photo_client_hash = afterUpload.clientHash;
       hashMismatch = hashMismatch || afterUpload.mismatch;
