@@ -9,7 +9,9 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Loader2, Camera, Save, UserCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { profileSchema, getFieldErrors, validatePhoto } from '@/lib/validation';
-import { PHOTO_STORAGE_BUCKET, AVATAR_SIZE_LIMIT } from '@/lib/constants';
+import { AVATAR_SIZE_LIMIT } from '@/lib/constants';
+import { uploadPhoto } from '@/lib/sync';
+import { resolvePhotoUrl } from '@/lib/photo-urls';
 
 const FieldWorkerProfile = () => {
   const { user } = useAuth();
@@ -36,7 +38,9 @@ const FieldWorkerProfile = () => {
       if (data) {
         setFullName(data.full_name || '');
         setPhone(data.phone || '');
-        setAvatarUrl(data.avatar_url);
+        // avatar_url holds a storage path (or a legacy public URL); both
+        // normalise through the resolver.
+        setAvatarUrl(await resolvePhotoUrl(data.avatar_url));
       }
       setLoading(false);
     };
@@ -60,29 +64,22 @@ const FieldWorkerProfile = () => {
 
     setUploading(true);
     try {
+      // Goes through the upload-photo Edge Function like every other write.
+      // The bucket is private as of 20240325000009 and grants no INSERT to
+      // authenticated users, so a direct upload here would be rejected by RLS.
       const ext = file.name.split('.').pop();
-      const path = `${user.id}/avatars/${Date.now()}.${ext}`;
+      const { path } = await uploadPhoto(file, `avatar.${ext}`);
 
-      const { error: uploadError } = await supabase.storage
-        .from(PHOTO_STORAGE_BUCKET)
-        .upload(path, file, { upsert: true });
-
-      if (uploadError) throw uploadError;
-
-      const { data: urlData } = supabase.storage
-        .from(PHOTO_STORAGE_BUCKET)
-        .getPublicUrl(path);
-
-      const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`;
-
+      // Store the storage path, not a URL. Signed URLs expire, so persisting
+      // one would leave a dead image on the profile.
       const { error: updateError } = await supabase
         .from('profiles')
-        .update({ avatar_url: publicUrl })
+        .update({ avatar_url: path })
         .eq('user_id', user.id);
 
       if (updateError) throw updateError;
 
-      setAvatarUrl(publicUrl);
+      setAvatarUrl(await resolvePhotoUrl(path));
       toast.success('Photo updated!');
     } catch (err: any) {
       toast.error(err.message || 'Failed to upload photo');

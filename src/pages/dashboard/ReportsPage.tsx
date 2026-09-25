@@ -11,7 +11,8 @@ import { fetchReportData } from '@/lib/report-data';
 import { generatePDF } from '@/lib/report-pdf';
 import { generateExcel } from '@/lib/report-excel';
 import { generatePPTX } from '@/lib/report-pptx';
-import { PHOTO_STORAGE_BUCKET } from '@/lib/constants';
+import { withResolvedPhotos } from '@/lib/photo-urls';
+import { uploadPhoto } from '@/lib/sync';
 
 const ReportsPage = () => {
   const { user } = useAuth();
@@ -136,19 +137,33 @@ const ReportsPage = () => {
       let filename: string;
       const baseName = `BrandTrack_${previewData.field_workerName.replace(/\s+/g, '_')}_${previewData.weekStart}`;
 
+      // previewData was signed when the preview loaded. Signed URLs expire
+      // after SIGNED_URL_TTL_SECONDS, so a preview left open longer than that
+      // would generate a report with dead image links -- and the failure is
+      // silent, since imageUrlToBase64 returns null and the builder simply
+      // omits the photo. Re-resolve at generation time; unexpired entries come
+      // straight from cache.
+      const report = {
+        ...previewData,
+        submissions: await withResolvedPhotos(previewData.submissions ?? []),
+      };
+
       if (format === 'pdf') {
-        blob = await generatePDF(previewData);
+        blob = await generatePDF(report);
         filename = `${baseName}.pdf`;
 
-        // Upload to storage and store URL in weekly_reports
-        const storagePath = `${user?.id}/reports/${previewData.weekStart}/${Date.now()}_${filename}`;
-        const { error: uploadErr } = await supabase.storage
-          .from(PHOTO_STORAGE_BUCKET)
-          .upload(storagePath, blob, { contentType: 'application/pdf' });
+        // Archive the generated report. This goes through the upload-photo
+        // Edge Function like every other write: the bucket is private as of
+        // 20240325000009 and grants no INSERT to authenticated users, so a
+        // direct upload here would now be rejected by RLS.
+        try {
+          await uploadPhoto(blob, `${baseName}.pdf`);
+        } catch (archiveErr) {
+          // Archiving is best-effort -- the user still gets their download.
+          console.error('Failed to archive report:', archiveErr);
+        }
 
-        if (!uploadErr) {
-          const { data: urlData } = supabase.storage.from(PHOTO_STORAGE_BUCKET).getPublicUrl(storagePath);
-
+        {
           // Upsert weekly_report record
           await supabase.from('weekly_reports').upsert(
             {
@@ -162,10 +177,10 @@ const ReportsPage = () => {
           );
         }
       } else if (format === 'excel') {
-        blob = generateExcel(previewData);
+        blob = generateExcel(report);
         filename = `${baseName}.xlsx`;
       } else {
-        blob = await generatePPTX(previewData);
+        blob = await generatePPTX(report);
         filename = `${baseName}.pptx`;
       }
 
