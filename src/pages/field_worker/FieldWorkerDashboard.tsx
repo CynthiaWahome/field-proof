@@ -265,7 +265,7 @@ const FieldWorkerDashboard = () => {
                     {p.manager_name && <Badge variant="secondary" className="text-[10px]">Manager: {p.manager_name}</Badge>}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1.5">
-                    {p.submission_count} {p.submission_count === 1 ? 'entry' : 'entries'}
+                    {p.submission_count ?? '—'} {p.submission_count === 1 ? 'entry' : 'entries'}
                   </p>
                 </div>
 

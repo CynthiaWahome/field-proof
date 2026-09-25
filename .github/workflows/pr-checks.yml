@@ -61,10 +61,26 @@ jobs:
         env:
           TYPE_ERROR_BASELINE: "2"
         run: |
-          set -o pipefail
-          npx tsc -p tsconfig.app.json --noEmit 2>&1 | tee /tmp/tsc.log || true
+          # `set +e` around the compiler because the default shell is `bash -e`:
+          # a non-zero tsc would abort the step before its status could be read.
+          set +e
+          npx tsc -p tsconfig.app.json --noEmit > /tmp/tsc.log 2>&1
+          STATUS=$?
+          set -e
+
+          cat /tmp/tsc.log
           COUNT=$(grep -cE '^src/.*error TS' /tmp/tsc.log || true)
-          echo "type errors: ${COUNT} (baseline ${TYPE_ERROR_BASELINE})"
+          echo "type errors: ${COUNT} (baseline ${TYPE_ERROR_BASELINE}), tsc exit ${STATUS}"
+
+          # A compiler that dies before emitting any src/ diagnostic -- a broken
+          # tsconfig, a missing dependency, an OOM -- yields COUNT=0, which would
+          # otherwise sail through as "no errors". A gate that passes while
+          # broken is worse than no gate, because it gets trusted.
+          if [ "${STATUS}" -ne 0 ] && [ "${COUNT}" -eq 0 ]; then
+            echo "::error::tsc exited ${STATUS} without reporting a single src/ diagnostic -- treat this as a toolchain or config failure, not a clean run."
+            exit 1
+          fi
+
           if [ "${COUNT}" -gt "${TYPE_ERROR_BASELINE}" ]; then
             echo "::error::Typecheck errors increased to ${COUNT}, above the baseline of ${TYPE_ERROR_BASELINE}."
             grep -E '^src/.*error TS' /tmp/tsc.log || true
