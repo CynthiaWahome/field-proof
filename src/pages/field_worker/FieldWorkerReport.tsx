@@ -37,6 +37,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { withResolvedPhotos } from '@/lib/photo-urls';
 
 interface Submission {
   id: string;
@@ -249,7 +250,7 @@ const FieldWorkerReport = () => {
       remoteQuery,
       db.submissions.where('field_worker_id').equals(user.id).toArray(),
     ])
-      .then(([subsRes, localRows]) => {
+      .then(async ([subsRes, localRows]) => {
         const localPending = localRows
           .filter((row) => ['queued', 'syncing', 'failed'].includes(row.status))
           .filter((row) => {
@@ -260,8 +261,13 @@ const FieldWorkerReport = () => {
           .map((row) => mapOfflineSubmissionToUI(row) as Submission);
 
         const remoteRows = (subsRes.data as Submission[]) || [];
-        const mergedRows = [...remoteRows, ...localPending].sort(
-          (a, b) => (a.entry_number || 0) - (b.entry_number || 0)
+        // Private bucket: remote rows need signed URLs before they render or
+        // get embedded into PPTX/DOCX. localPending carries blob: previews,
+        // which withResolvedPhotos passes through untouched.
+        const mergedRows = await withResolvedPhotos(
+          [...remoteRows, ...localPending].sort(
+            (a, b) => (a.entry_number || 0) - (b.entry_number || 0)
+          )
         );
         setSubmissions(mergedRows);
       })
@@ -347,7 +353,25 @@ const FieldWorkerReport = () => {
     [submissions]
   );
   const geocodedAddresses = useReverseGeocode(coords);
+  /**
+   * Re-sign photo URLs at the moment an export runs.
+   *
+   * `submissions` holds URLs signed when the page loaded, and those expire
+   * after SIGNED_URL_TTL_SECONDS. A report page left open longer than that
+   * would export with dead links, and the image fetch fails silently --
+   * photos would simply be missing from the PDF with no error shown.
+   *
+   * Cheap to call: a stale signed URL normalises back to its storage path, so
+   * still-valid entries come straight from cache and only expired ones are
+   * re-signed.
+   */
+  const exportRows = useCallback(
+    async () => withResolvedPhotos(submissions),
+    [submissions],
+  );
+
   const buildDailyPdf = useCallback(async (): Promise<{ blob: Blob; fileName: string }> => {
+    const rows = await exportRows();
     const doc = new jsPDF('p', 'mm', 'a4');
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
@@ -361,7 +385,7 @@ const FieldWorkerReport = () => {
 
     // Pre-fetch all geocoded addresses in parallel
     const geocodedAddresses: string[] = await Promise.all(
-      submissions.map(async (s) => {
+      rows.map(async (s) => {
         if (s.latitude !== null && s.longitude !== null) {
           return reverseGeocode(s.latitude, s.longitude);
         }
@@ -393,8 +417,8 @@ const FieldWorkerReport = () => {
     doc.text(locationParts, pageW - margin, y, { align: 'right' });
     y += 8;
 
-    for (let i = 0; i < submissions.length; i++) {
-      const s = submissions[i];
+    for (let i = 0; i < rows.length; i++) {
+      const s = rows[i];
       const isFirstPage = doc.internal.pages.length === 1;
       const canFitMore = isFirstPage 
         ? entriesOnFirstPage < maxEntriesFirstPage 
@@ -515,7 +539,7 @@ const FieldWorkerReport = () => {
       blob: doc.output('blob'),
       fileName: `Daily_Branding_Report_${format(dailyDate, 'yyyy-MM-dd')}.pdf`,
     };
-  }, [submissions, field_workerName, dailyDate, projectCounty, projectSubcounty, projectWard, projectSiteName, totalSqFt]);
+  }, [exportRows, field_workerName, dailyDate, projectCounty, projectSubcounty, projectWard, projectSiteName, totalSqFt]);
 
   const buildWeeklyPdf = useCallback(async (): Promise<{ blob: Blob; fileName: string }> => {
     const doc = new jsPDF('p', 'mm', 'a4');
@@ -632,7 +656,7 @@ const FieldWorkerReport = () => {
   }, [submissions, field_workerName, rangeLabel, totalSqFt, weekStart, projectCounty, projectSubcounty, projectWard, projectSiteName, projectSupervisorName, projectManagerName]);
 
   const buildWeeklyPptx = useCallback(async (): Promise<{ blob: Blob; fileName: string }> => {
-    const blob = await generatePhotoPptx(submissions, field_workerName, rangeLabel);
+    const blob = await generatePhotoPptx(await exportRows(), field_workerName, rangeLabel);
     return {
       blob,
       fileName: `Weekly_Photos_${format(weekStart, 'yyyy-MM-dd')}.pptx`,
@@ -691,7 +715,7 @@ const FieldWorkerReport = () => {
     setGenerating('docx');
     try {
       toast.info('Generating DOCX…');
-      const submissionsForDocx = submissions.map(s => ({
+      const submissionsForDocx = (await exportRows()).map(s => ({
         entry_number: s.entry_number,
         shop_name: s.shop_name,
         shop_phone: s.shop_phone,
@@ -765,7 +789,7 @@ const FieldWorkerReport = () => {
       const zip = new JSZip();
 
       // Create folders in chronological order with 0-padded entry numbers
-      const promises = submissions.map(async (s) => {
+      const promises = (await exportRows()).map(async (s) => {
         const paddedNum = String(s.entry_number).padStart(3, '0');
         const folderName = `${paddedNum}_${s.shop_name.replace(/[^a-zA-Z0-9 -]/g, '').trim()}`;
         const folder = zip.folder(folderName);

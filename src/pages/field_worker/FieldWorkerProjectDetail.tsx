@@ -20,6 +20,7 @@ import { db } from '@/lib/db';
 import { onSyncChange } from '@/lib/sync';
 import { toast } from 'sonner';
 import { mapOfflineSubmissionToUI } from '@/lib/mappers';
+import { withResolvedPhotos } from '@/lib/photo-urls';
 
 interface Submission {
   id: string;
@@ -124,9 +125,13 @@ const FieldWorkerProjectDetail = () => {
 
     const remoteRows = (subsRes.data || []).map((s: any) => ({ ...s, source: 'remote' as const }));
 
-    setAllSubmissions(
+    // Safe to pass the merged list: the bucket is private so remote rows need
+    // signing, while localPending carries blob: previews that withResolvedPhotos
+    // deliberately passes through untouched.
+    const merged = await withResolvedPhotos(
       [...localPending, ...remoteRows].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     );
+    setAllSubmissions(merged);
     setLoading(false);
   }, [user, projectId]);
 

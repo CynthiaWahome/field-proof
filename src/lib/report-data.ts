@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { RETRY_DELAY_MS } from './constants';
+import { withResolvedPhotos } from './photo-urls';
 
 export interface ReportSubmission {
   id: string;
@@ -52,7 +53,8 @@ export async function fetchReportData(
     .lte('captured_at', weekEnd + 'T23:59:59')
     .order('entry_number', { ascending: true });
 
-  const submissions = (subs || []) as ReportSubmission[];
+  // Bucket is private -- sign before anything renders or embeds these.
+  const submissions = await withResolvedPhotos((subs || []) as ReportSubmission[]);
   const totalSqFt = submissions.reduce((sum, s) => sum + Number(s.sq_feet || 0), 0);
 
   const region = alloc?.regions as any;

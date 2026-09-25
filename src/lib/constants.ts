@@ -17,6 +17,12 @@ export const AUTH_DELAY_MS = 3000;
 // Storage
 export const PHOTO_STORAGE_BUCKET = 'photos';
 
+// How long a signed photo URL stays valid. The bucket is private, so every
+// view is signed on demand. One hour is chosen to outlive report generation:
+// the PDF/PPTX/DOCX builders fetch every image in a report, and a slow report
+// over a poor connection must not outlive its own links.
+export const SIGNED_URL_TTL_SECONDS = 3600;
+
 // Sync safety threshold (bytes) — skip re-compression for small blobs
 export const COMPRESSION_SKIP_THRESHOLD = 260_000;
 

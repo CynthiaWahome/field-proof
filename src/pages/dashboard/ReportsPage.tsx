@@ -11,7 +11,7 @@ import { fetchReportData } from '@/lib/report-data';
 import { generatePDF } from '@/lib/report-pdf';
 import { generateExcel } from '@/lib/report-excel';
 import { generatePPTX } from '@/lib/report-pptx';
-import { PHOTO_STORAGE_BUCKET } from '@/lib/constants';
+import { withResolvedPhotos } from '@/lib/photo-urls';
 
 const ReportsPage = () => {
   const { user } = useAuth();
@@ -136,20 +136,32 @@ const ReportsPage = () => {
       let filename: string;
       const baseName = `BrandTrack_${previewData.field_workerName.replace(/\s+/g, '_')}_${previewData.weekStart}`;
 
+      // previewData was signed when the preview loaded. Signed URLs expire
+      // after SIGNED_URL_TTL_SECONDS, so a preview left open longer than that
+      // would generate a report with dead image links -- and the failure is
+      // silent, since imageUrlToBase64 returns null and the builder simply
+      // omits the photo. Re-resolve at generation time; unexpired entries come
+      // straight from cache.
+      const report = {
+        ...previewData,
+        submissions: await withResolvedPhotos(previewData.submissions ?? []),
+      };
+
       if (format === 'pdf') {
-        blob = await generatePDF(previewData);
+        blob = await generatePDF(report);
         filename = `${baseName}.pdf`;
 
-        // Upload to storage and store URL in weekly_reports
-        const storagePath = `${user?.id}/reports/${previewData.weekStart}/${Date.now()}_${filename}`;
-        const { error: uploadErr } = await supabase.storage
-          .from(PHOTO_STORAGE_BUCKET)
-          .upload(storagePath, blob, { contentType: 'application/pdf' });
-
-        if (!uploadErr) {
-          const { data: urlData } = supabase.storage.from(PHOTO_STORAGE_BUCKET).getPublicUrl(storagePath);
-
-          // Upsert weekly_report record
+        {
+          // The generated PDF used to be uploaded to storage here. That upload
+          // was removed: weekly_reports has no column to hold a report file
+          // (only supervisor_signed_url and manager_signed_url, which are
+          // signatures), nothing read it back, and the getPublicUrl result was
+          // computed and discarded. Every report generation wrote a file that
+          // nothing could ever retrieve, and paid storage for it forever.
+          // Archiving reports properly is a feature, tracked separately.
+          //
+          // The upsert below is the part that does real work -- it creates the
+          // weekly_reports row that the approval screens read.
           await supabase.from('weekly_reports').upsert(
             {
               allocation_id: selectedAllocation,
@@ -162,10 +174,10 @@ const ReportsPage = () => {
           );
         }
       } else if (format === 'excel') {
-        blob = generateExcel(previewData);
+        blob = generateExcel(report);
         filename = `${baseName}.xlsx`;
       } else {
-        blob = await generatePPTX(previewData);
+        blob = await generatePPTX(report);
         filename = `${baseName}.pptx`;
       }
 
