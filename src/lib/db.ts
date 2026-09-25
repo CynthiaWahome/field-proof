@@ -34,13 +34,53 @@ export interface OfflineSubmission {
   error?: string;
 }
 
+/**
+ * A log line waiting to leave the device. See src/lib/logger.ts.
+ *
+ * Buffered locally first because this app is offline-first: inserting straight
+ * into Postgres would fail exactly when the network does, which is precisely
+ * when a field worker most needs the failure recorded.
+ */
+export interface BufferedLogEntry {
+  id?: number;
+  session_id: string;
+  level: 'debug' | 'info' | 'warn' | 'error';
+  event: string;
+  message?: string;
+  context: Record<string, unknown>;
+  /** Device clock -- a claim. The server stamps its own `received_at`. */
+  occurred_at: string;
+  /**
+   * Null when the line was written with no session -- a failed login, for
+   * instance. Filled in at flush time, with `captured_before_auth` recorded in
+   * context so the attribution stays honest rather than implied.
+   */
+  user_id: string | null;
+  /** 0 or 1, not a boolean: IndexedDB cannot index booleans. */
+  sent: 0 | 1;
+}
+
 export class FieldProofDatabase extends Dexie {
   submissions!: Table<OfflineSubmission>;
+  logs!: Table<BufferedLogEntry>;
 
   constructor() {
     super('FieldProofOfflineDB');
+
+    // version(1) is left exactly as it shipped. Testers' browsers already hold
+    // this database with queued submissions in it, and a queued submission is
+    // unsynced evidence -- rewriting the declaration it was created under is how
+    // you lose it. New stores go in a new version; Dexie carries the old ones
+    // forward untouched.
     this.version(1).stores({
       submissions: '++id, localId, field_worker_id, status, created_at'
+    });
+
+    // version(2) adds the log buffer (issue #60). `submissions` is deliberately
+    // not repeated: Dexie preserves any store a later version does not mention,
+    // and re-declaring it invites a typo that silently drops an index.
+    this.version(2).stores({
+      logs: '++id, sent, occurred_at, session_id'
     });
   }
 }

@@ -9,6 +9,7 @@ import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { AUTH_DELAY_MS } from './constants';
 import { startAutoSync } from './sync';
+import { logger } from '@/lib/logger';
 
 export type AppRole =
   | "field_worker"
@@ -57,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .select("role")
         .eq("user_id", userId);
       if (error) {
-        console.error("Error fetching role:", error);
+        logger.error('auth.fetch_role_failed', { error });
         return null;
       }
       if (!data || data.length === 0) return null;
@@ -71,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const roles = data.map((d) => d.role as AppRole);
       return priority.find((r) => roles.includes(r)) || roles[0];
     } catch (err) {
-      console.error("fetchRole exception:", err);
+      logger.error('auth.fetch_role_threw', { error: err });
       return null;
     }
   };
@@ -102,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           error,
         } = await supabase.auth.getSession();
         if (error) {
-          console.error("getSession error:", error);
+          logger.error('auth.get_session_failed', { error });
         }
         if (!mounted.current) return;
 
@@ -124,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setRoleLoading(false);
         }
       } catch (err) {
-        console.error("initAuth error:", err);
+        logger.error('auth.init_threw', { error: err });
         if (mounted.current) {
           setLoading(false);
           setRoleLoading(false);
@@ -185,7 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         new Promise((resolve) => setTimeout(resolve, AUTH_DELAY_MS)),
       ]);
     } catch (err) {
-      console.error("[Auth] signOut exception:", err);
+      logger.error('auth.sign_out_threw', { error: err });
     }
   };
 

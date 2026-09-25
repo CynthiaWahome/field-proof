@@ -12,6 +12,7 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import LandingPage from "./LandingPage";
+import { logger } from '@/lib/logger';
 
 function detectVerificationCallback(): boolean {
   const hashParams = new URLSearchParams(window.location.hash.substring(1));
@@ -57,13 +58,13 @@ const RoleRouter = () => {
         .setSession({ access_token: accessToken, refresh_token: refreshToken })
         .then(({ error }) => {
           if (error) {
-            console.error("[RoleRouter] setSession error:", error);
+            logger.error('auth.set_session_failed', { error });
             setVerifying(false);
             navigate("/");
           }
         })
         .catch((err) => {
-          console.error("[RoleRouter] setSession threw:", err);
+          logger.error('auth.set_session_threw', { error: err });
           setVerifying(false);
           navigate("/");
         });
@@ -83,7 +84,7 @@ const RoleRouter = () => {
 
     const timeout = setTimeout(() => {
       if (!successShown.current) {
-        console.warn("[RoleRouter] Verification timed out — falling through.");
+        logger.warn('auth.verification_timed_out');
         setVerifying(false);
       }
     }, 15_000);

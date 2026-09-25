@@ -14,6 +14,7 @@ import { submissionSchema, validatePhoto, getFieldErrors } from '@/lib/validatio
 import { LocationFields } from '@/components/LocationFields';
 import { compressPhoto } from '@/lib/image-compression';
 import { reverseGeocode } from '@/hooks/use-reverse-geocode';
+import { logger } from '@/lib/logger';
 
 const STEP_LABELS = ['Before Photo', 'After Photo', 'Shop Details', 'Dimensions', 'Review'];
 
@@ -84,7 +85,7 @@ const FieldWorkerSubmit = () => {
             const addr = await reverseGeocode(latitude, longitude);
             if (addr) setLocationName(addr);
           } catch (e) {
-            console.error('Reverse geocode failed', e);
+            logger.warn('location.reverse_geocode_failed', { error: e });
           }
         },
         () => {

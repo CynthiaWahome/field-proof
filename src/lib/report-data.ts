@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { RETRY_DELAY_MS } from './constants';
 import { withResolvedPhotos } from './photo-urls';
+import { logger } from '@/lib/logger';
 
 export interface ReportSubmission {
   id: string;
@@ -98,6 +99,6 @@ export async function imageUrlToBase64(url: string, retries = 2): Promise<string
     }
   }
   
-  console.error(`Failed to fetch image for report after ${retries} retries:`, url, lastError);
+  logger.error('report.image_fetch_failed', { format: 'report', retries, error: lastError });
   return null;
 }

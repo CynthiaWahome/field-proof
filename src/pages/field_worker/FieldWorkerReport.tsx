@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { withResolvedPhotos } from '@/lib/photo-urls';
+import { logger } from '@/lib/logger';
 
 interface Submission {
   id: string;
@@ -272,7 +273,7 @@ const FieldWorkerReport = () => {
         setSubmissions(mergedRows);
       })
       .catch((err) => {
-        console.error('Failed to load report data:', err);
+        logger.error('report.load_failed', { error: err });
         toast.error('Could not load report entries.');
       })
       .finally(() => setLoading(false));
@@ -672,7 +673,7 @@ const FieldWorkerReport = () => {
       downloadBlob(blob, fileName);
       toast.success('Daily PDF downloaded!');
     } catch (err: any) {
-      console.error('Daily PDF error:', err);
+      logger.error('report.daily_pdf_failed', { error: err });
       toast.error('Failed to generate Daily PDF');
     } finally {
       setGenerating(null);
@@ -687,7 +688,7 @@ const FieldWorkerReport = () => {
       downloadBlob(blob, fileName);
       toast.success('PDF downloaded!');
     } catch (err: any) {
-      console.error('PDF error:', err);
+      logger.error('report.pdf_failed', { error: err });
       toast.error('Failed to generate report');
     } finally {
       setGenerating(null);
@@ -703,7 +704,7 @@ const FieldWorkerReport = () => {
       downloadBlob(blob, fileName);
       toast.success('PPTX downloaded!');
     } catch (err: any) {
-      console.error('PPTX error:', err);
+      logger.error('report.pptx_failed', { error: err });
       toast.error('Failed to generate PPTX');
     } finally {
       setGenerating(null);
@@ -732,7 +733,7 @@ const FieldWorkerReport = () => {
       downloadBlob(blob, `Daily_Branding_Report_${format(dailyDate, 'yyyy-MM-dd')}.docx`);
       toast.success('DOCX downloaded!');
     } catch (err: any) {
-      console.error('DOCX error:', err);
+      logger.error('report.docx_failed', { error: err });
       toast.error('Failed to generate DOCX');
     } finally {
       setGenerating(null);
@@ -773,7 +774,7 @@ const FieldWorkerReport = () => {
       setSharePreviewOpen(false);
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
-        console.error('Share error:', err);
+        logger.error('report.share_failed', { error: err });
         toast.error('Could not share report files.');
       }
     } finally {
@@ -819,7 +820,7 @@ const FieldWorkerReport = () => {
       downloadBlob(blob, `${safeFieldWorkerName}_Photos_${tab}_${format(tab === 'daily' ? dailyDate : weekStart, 'yyyy-MM-dd')}.zip`);
       toast.success('ZIP downloaded!');
     } catch (err: any) {
-      console.error('ZIP error:', err);
+      logger.error('report.zip_failed', { error: err });
       toast.error('Failed to generate ZIP overview');
     } finally {
       setGenerating(null);

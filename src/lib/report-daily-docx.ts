@@ -46,7 +46,9 @@ async function fetchImageAsset(url: string, retries = 2): Promise<{ buf: ArrayBu
       if (i < retries) await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
     }
   }
-  console.error(`Failed to fetch image for DOCX after ${retries} retries:`, url, lastError);
+  // The URL is deliberately not logged: it is a signed storage link, and a
+  // signed link in a log is a credential in a log.
+  logger.error('report.image_fetch_failed', { format: 'docx', retries, error: lastError });
   return null;
 }
 
@@ -115,6 +117,7 @@ const ALL_BORDERS = {
 };
 
 import { PHOTO_MAX_W, PHOTO_MAX_H, RETRY_DELAY_MS } from './constants';
+import { logger } from '@/lib/logger';
 
 export async function generateDailyDocx(
   submissions: DailySubmission[],

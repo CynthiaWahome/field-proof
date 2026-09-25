@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { MapPin, CheckCircle } from 'lucide-react';
+import { logger } from '@/lib/logger';
 
 const Login = () => {
   const { session, isVerified } = useAuth();
@@ -30,7 +31,7 @@ const Login = () => {
       const refreshToken = hashParams.get('refresh_token');
 
       if (accessToken && refreshToken) {
-        console.log('Processing email verification...');
+        logger.info('auth.email_verification_started');
         setVerifying(true);
         window.location.hash = '';
         
@@ -40,11 +41,13 @@ const Login = () => {
         });
 
         if (error) {
-          console.error('Verification error:', error);
-          toast.error('Email verification failed');
+          logger.error('auth.email_verification_failed', { error });
+          // Surface the real reason. A generic string here is what made this
+          // failure undiagnosable from the outside -- see issue #60.
+          toast.error(error.message || 'Email verification failed');
           setVerifying(false);
         } else {
-          console.log('Email verified successfully!');
+          logger.info('auth.email_verification_succeeded');
           setEmailVerified(true);
         }
       }

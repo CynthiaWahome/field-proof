@@ -1,0 +1,176 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * Covers the two properties that make this module safe to ship: it must not
+ * leak evidence data into diagnostics, and it must never be able to log about
+ * its own failure to log.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import 'fake-indexeddb/auto';
+
+const mocks = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  insert: vi.fn(),
+}));
+
+vi.mock('@/integrations/supabase/client', () => ({
+  supabase: {
+    auth: { getSession: mocks.getSession },
+    from: () => ({ insert: mocks.insert }),
+  },
+}));
+
+import { db } from '@/lib/db';
+import { logger, flushLogs, getDiagnostics, getDiagnosticsText, SESSION_ID } from '@/lib/logger';
+
+/** write() intentionally does not await the buffer, so let the microtasks land. */
+const settle = () => new Promise((r) => setTimeout(r, 10));
+
+describe('logger — redaction', () => {
+  beforeEach(async () => {
+    await db.logs.clear();
+    vi.clearAllMocks();
+  });
+
+  it('strips GPS coordinates while keeping the diagnostic part of a reading', async () => {
+    logger.warn('location.rejected', {
+      latitude: -1.286389,
+      longitude: 36.817223,
+      accuracy: 3200,
+      reason: 'coarse',
+    });
+    await settle();
+
+    const [entry] = await getDiagnostics();
+    expect(entry.context.latitude).toBe('[redacted]');
+    expect(entry.context.longitude).toBe('[redacted]');
+    // The useful half survives: this is what makes a rejection reviewable.
+    expect(entry.context.accuracy).toBe(3200);
+    expect(entry.context.reason).toBe('coarse');
+  });
+
+  it('redacts tokens, signed storage URLs and object URLs', async () => {
+    logger.error('auth.set_session_failed', {
+      access_token: 'super-secret',
+      bearer: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig',
+      url: 'https://x.supabase.co/storage/v1/object/sign/photos/a.jpg?token=abc',
+      preview: 'blob:http://localhost/9f8e',
+    });
+    await settle();
+
+    const [entry] = await getDiagnostics();
+    expect(entry.context.access_token).toBe('[redacted]');
+    expect(entry.context.bearer).toBe('[redacted]');
+    expect(entry.context.url).toBe('[redacted]');
+    expect(entry.context.preview).toBe('[redacted]');
+  });
+
+  it('serialises an Error instead of flattening it to {}', async () => {
+    logger.error('report.pdf_failed', { error: new TypeError('boom') });
+    await settle();
+
+    const [entry] = await getDiagnostics();
+    const err = entry.context.error as Record<string, unknown>;
+    expect(err.name).toBe('TypeError');
+    expect(err.message).toBe('boom');
+    expect(typeof err.stack).toBe('string');
+  });
+
+  it('promotes a string message out of context and records the session', async () => {
+    logger.info('sync.started', { message: 'draining queue', count: 3 });
+    await settle();
+
+    const [entry] = await getDiagnostics();
+    expect(entry.message).toBe('draining queue');
+    expect(entry.context.message).toBeUndefined();
+    expect(entry.session_id).toBe(SESSION_ID);
+    expect(entry.sent).toBe(0);
+  });
+
+  it('renders a pasteable trail', async () => {
+    logger.warn('nav.route_not_found', { path: '/nope' });
+    await settle();
+
+    const text = await getDiagnosticsText();
+    expect(text).toContain('nav.route_not_found');
+    expect(text).toContain(SESSION_ID);
+  });
+});
+
+describe('logger — flush', () => {
+  beforeEach(async () => {
+    await db.logs.clear();
+    vi.clearAllMocks();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true, writable: true });
+  });
+
+  it('retains entries and sends nothing when there is no session', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: null } });
+
+    logger.error('auth.email_verification_failed', { reason: 'expired' });
+    await settle();
+    await flushLogs();
+
+    expect(mocks.insert).not.toHaveBeenCalled();
+    // The line is still readable locally -- this is the failed-login case.
+    expect(await db.logs.where('sent').equals(0).count()).toBe(1);
+  });
+
+  it('sends buffered entries and marks them sent', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } } });
+    mocks.insert.mockResolvedValue({ error: null });
+
+    logger.error('sync.upload_photo_failed', { attempt: 2 });
+    await settle();
+    await flushLogs();
+
+    expect(mocks.insert).toHaveBeenCalledTimes(1);
+    const rows = mocks.insert.mock.calls[0][0];
+    expect(rows).toHaveLength(1);
+    expect(rows[0].user_id).toBe('user-1');
+    expect(rows[0].event).toBe('sync.upload_photo_failed');
+    expect(await db.logs.where('sent').equals(0).count()).toBe(0);
+  });
+
+  it('marks a pre-auth line as such rather than silently attributing it', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'whoever-logged-in' } } } });
+    mocks.insert.mockResolvedValue({ error: null });
+
+    logger.warn('auth.verification_timed_out');
+    await settle();
+    await flushLogs();
+
+    const rows = mocks.insert.mock.calls[0][0];
+    expect(rows[0].user_id).toBe('whoever-logged-in');
+    expect(rows[0].context.captured_before_auth).toBe(true);
+  });
+
+  it('keeps entries and does not log about itself when the insert fails', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } } });
+    mocks.insert.mockResolvedValue({ error: { message: 'permission denied' } });
+
+    logger.error('report.zip_failed', { reason: 'oom' });
+    await settle();
+
+    const before = await db.logs.count();
+    await flushLogs();
+    await settle();
+
+    // Unchanged count is the anti-recursion assertion: a flush failure that
+    // logged itself would add a row here, and then another on the next attempt.
+    expect(await db.logs.count()).toBe(before);
+    expect(await db.logs.where('sent').equals(0).count()).toBe(before);
+  });
+
+  it('does not attempt a flush while offline', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false, writable: true });
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } } });
+
+    logger.error('sync.run_failed', {});
+    await settle();
+    await flushLogs();
+
+    expect(mocks.getSession).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+});
