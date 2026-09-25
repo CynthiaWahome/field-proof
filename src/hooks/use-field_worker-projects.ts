@@ -17,6 +17,12 @@ export interface FieldWorkerProject {
   is_active: boolean;
   created_at: string;
   rate_per_sqft: number | null;
+  /**
+   * Submissions recorded against this project. Not a column -- it is tallied
+   * from `submissions` in loadProjects. The dashboard rendered it before it
+   * existed anywhere, so the count came out blank.
+   */
+  submission_count: number;
 }
 
 export const emptyForm = {
@@ -46,7 +52,30 @@ export function useFieldWorkerProjects() {
       .select('*')
       .eq('field_worker_id', user.id)
       .order('created_at', { ascending: false });
-    if (data) setProjects(data as any);
+
+    if (data) {
+      // Tally submissions per project. Only the foreign key is selected, so
+      // this stays one narrow column rather than pulling whole rows back to
+      // count them.
+      const { data: rows } = await supabase
+        .from('submissions')
+        .select('field_worker_project_id')
+        .eq('field_worker_id', user.id);
+
+      const counts = new Map<string, number>();
+      for (const row of rows ?? []) {
+        const key = row.field_worker_project_id;
+        if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+
+      setProjects(
+        data.map((project) => ({
+          ...project,
+          is_active: project.is_active ?? false,
+          submission_count: counts.get(project.id) ?? 0,
+        })),
+      );
+    }
     setLoading(false);
   }, [user]);
 

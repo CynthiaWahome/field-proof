@@ -37,6 +37,10 @@ const SubmissionsPage = () => {
     const { error } = await supabase.from('report_flags').insert({
       submission_id: submissionId,
       flagged_by: user.id,
+      // fraud_type is NOT NULL with no default, so omitting it failed every
+      // flag attempt. This is the manual, reviewer-initiated case; automated
+      // detectors should use their own value when they exist.
+      fraud_type: 'manual_review',
       reason: 'Flagged for review',
     });
     if (error) { toast.error(error.message); return; }

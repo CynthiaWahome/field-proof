@@ -48,6 +48,7 @@ interface Submission {
   height_ft: number | null;
   latitude: number | null;
   longitude: number | null;
+  location_name: string | null;
   before_photo_url: string | null;
   after_photo_url: string | null;
   created_at: string;
@@ -235,7 +236,7 @@ const FieldWorkerReport = () => {
 
     let remoteQuery = supabase
       .from('submissions')
-      .select('id, shop_name, shop_phone, sq_feet, length_ft, height_ft, latitude, longitude, before_photo_url, after_photo_url, created_at, status, entry_number')
+      .select('id, shop_name, shop_phone, sq_feet, length_ft, height_ft, latitude, longitude, location_name, before_photo_url, after_photo_url, created_at, status, entry_number')
       .eq('field_worker_id', user.id)
       .gte('created_at', rangeStart.toISOString())
       .lte('created_at', rangeEnd.toISOString())

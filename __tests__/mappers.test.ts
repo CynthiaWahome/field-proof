@@ -20,6 +20,35 @@ describe('mapOfflineSubmissionToDB', () => {
     entry_number: 1,
   };
 
+  // The columns that actually exist on public.submissions, per
+  // 20240325000004_submissions_and_photos.sql plus 000008's hash columns.
+  // Kept as data rather than inferred, so this test fails loudly if the mapper
+  // starts emitting something the table does not have.
+  const SUBMISSIONS_COLUMNS = new Set([
+    'id', 'field_worker_id', 'field_worker_project_id', 'allocation_id',
+    'shop_name', 'shop_phone', 'length_ft', 'height_ft', 'sq_feet',
+    'before_photo_url', 'after_photo_url', 'before_photo_hash',
+    'after_photo_hash', 'latitude', 'longitude', 'location_name',
+    'captured_at', 'submitted_at', 'entry_number', 'status', 'created_at',
+    'before_photo_client_hash', 'after_photo_client_hash',
+    'photo_hash_mismatch',
+  ]);
+
+  // The regression guard for the bug that made every offline sync fail. The
+  // mapper sent `photo_url`, a column that has never existed, and PostgREST
+  // rejects the whole insert with PGRST204 rather than ignoring the extra key.
+  // Nothing caught it because SyncEngine.test.ts mocks supabase.from()
+  // entirely, so no test ever compared the payload to the real schema.
+  it('emits no column that submissions does not have', () => {
+    const result = mapOfflineSubmissionToDB(
+      { ...baseItem, allocation_id: 'alloc-1', field_worker_project_id: 'proj-1' },
+      { before: 'https://example.com/b.jpg', after: 'https://example.com/a.jpg' },
+    );
+
+    const unknown = Object.keys(result).filter((k) => !SUBMISSIONS_COLUMNS.has(k));
+    expect(unknown).toEqual([]);
+  });
+
   it('maps all required fields', () => {
     const result = mapOfflineSubmissionToDB(baseItem, {});
     expect(result.field_worker_id).toBe('worker-1');
@@ -68,12 +97,13 @@ describe('mapOfflineSubmissionToDB', () => {
     expect(result.allocation_id).toBeUndefined();
   });
 
-  it('sets legacy photo_url from before photo URL', () => {
-    const result = mapOfflineSubmissionToDB(baseItem, {
-      before: 'https://cdn.example.com/before.jpg',
-    });
-    expect((result as any).photo_url).toBe('https://cdn.example.com/before.jpg');
-  });
+  // Removed: 'sets legacy photo_url from before photo URL'.
+  //
+  // It asserted the defect. submissions has no photo_url column and never had
+  // one, so PostgREST rejected every insert carrying it (PGRST204) and every
+  // offline sync failed. The `as any` in that assertion is precisely what let
+  // the payload escape the compiler's notice. Replaced by
+  // 'emits no column that submissions does not have' above.
 
   it('handles null/undefined gracefully', () => {
     const minimalItem: any = {

@@ -44,6 +44,33 @@ jobs:
         run: npm run lint
         continue-on-error: true
 
+      # Typecheck was absent, which is how nine errors accumulated on dev
+      # unnoticed -- including one that made every offline submission sync fail
+      # (#62). vite build does not typecheck, so nothing else here would catch it.
+      #
+      # Gated on a count rather than on zero. Two TS2589 "type instantiation is
+      # excessively deep" errors remain, and they are a compiler resource limit
+      # rather than a defect: TypeScript's instantiation counter is program-wide,
+      # so the pair surfaces in whichever file happens to cross it and moves when
+      # unrelated files change. Suppressing them in place would therefore drift.
+      # Clearing them needs a TypeScript upgrade evaluation, tracked in #62.
+      #
+      # Drop TYPE_ERROR_BASELINE to 0 and make this a plain `tsc --noEmit` once
+      # that lands.
+      - name: Typecheck (must not exceed the known baseline -- see #62)
+        env:
+          TYPE_ERROR_BASELINE: "2"
+        run: |
+          set -o pipefail
+          npx tsc -p tsconfig.app.json --noEmit 2>&1 | tee /tmp/tsc.log || true
+          COUNT=$(grep -cE '^src/.*error TS' /tmp/tsc.log || true)
+          echo "type errors: ${COUNT} (baseline ${TYPE_ERROR_BASELINE})"
+          if [ "${COUNT}" -gt "${TYPE_ERROR_BASELINE}" ]; then
+            echo "::error::Typecheck errors increased to ${COUNT}, above the baseline of ${TYPE_ERROR_BASELINE}."
+            grep -E '^src/.*error TS' /tmp/tsc.log || true
+            exit 1
+          fi
+
       - name: Test
         run: npm test
 
