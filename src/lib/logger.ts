@@ -57,8 +57,16 @@ export const SESSION_ID = resolveSessionId();
  */
 let currentUserId: string | null = null;
 
+/**
+ * False until the session has actually been read back. Distinguishes "nobody
+ * was signed in" from "nobody had looked yet", which are the same `null` but
+ * very different claims about a log line.
+ */
+let ownershipResolved = false;
+
 export function setLogUser(userId: string | null): void {
   currentUserId = userId;
+  ownershipResolved = true;
 }
 
 const APP_MODE = import.meta.env.MODE ?? 'unknown';
@@ -273,8 +281,13 @@ export async function flushLogs(): Promise<void> {
       level: entry.level,
       event: entry.event,
       message: entry.message ?? null,
-      // When the line predates the session, say so in the row rather than
-      // letting the attribution imply something that was never verified.
+      // RLS requires user_id = auth.uid(), so a row with no known owner can
+      // only be stored under the current user. The context says which kind of
+      // claim that is, rather than letting the column imply a certainty that
+      // was never established:
+      //
+      //   owner_unknown        -- written before the session had been read back
+      //   captured_before_auth -- written while genuinely signed out
       //
       // The cast is the one place this module asserts something the compiler
       // cannot check: sanitize() only ever emits strings, finite numbers,
@@ -282,9 +295,14 @@ export async function flushLogs(): Promise<void> {
       // input is `unknown`, so that guarantee lives in the function rather than
       // in the type. Widening LogContext to Json instead would make every call
       // site fight the type for no gain.
-      context: (entry.user_id === null
-        ? { ...entry.context, captured_before_auth: true }
-        : entry.context) as Json,
+      // `!== 1` rather than `=== 0`: an entry buffered by an older build has no
+      // owner_known at all, and an absent field is not a statement that nobody
+      // was signed in.
+      context: (entry.owner_known !== 1
+        ? { ...entry.context, owner_unknown: true }
+        : entry.user_id === null
+          ? { ...entry.context, captured_before_auth: true }
+          : entry.context) as Json,
       app_version: APP_MODE,
       user_agent: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 300) : null,
       occurred_at: entry.occurred_at,
@@ -324,6 +342,7 @@ function write(level: LogLevel, event: string, context: LogContext = {}): void {
     context: (sanitize(rest) as LogContext) ?? {},
     occurred_at: new Date().toISOString(),
     user_id: currentUserId,
+    owner_known: ownershipResolved ? 1 : 0,
     sent: 0,
   };
 

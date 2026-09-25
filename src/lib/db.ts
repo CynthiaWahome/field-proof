@@ -56,6 +56,17 @@ export interface BufferedLogEntry {
    * context so the attribution stays honest rather than implied.
    */
   user_id: string | null;
+  /**
+   * Whether `user_id` is a fact or merely an absence.
+   *
+   * 0 means ownership had not been resolved yet when this line was written --
+   * the app starts rendering before the session has been read back, so a crash
+   * during boot lands here. Its `user_id` is null because nobody knew, not
+   * because nobody was signed in, and those must not be conflated: the first
+   * would otherwise be silently attributed to whoever signs in next.
+   */
+  owner_known: 0 | 1;
+
   /** 0 or 1, not a boolean: IndexedDB cannot index booleans. */
   sent: 0 | 1;
 }

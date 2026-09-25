@@ -21,7 +21,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 }));
 
 import { db } from '@/lib/db';
-import { logger, flushLogs, getDiagnostics, getDiagnosticsText, SESSION_ID } from '@/lib/logger';
+import { logger, flushLogs, getDiagnostics, getDiagnosticsText, setLogUser, SESSION_ID } from '@/lib/logger';
 
 /** write() intentionally does not await the buffer, so let the microtasks land. */
 const settle = () => new Promise((r) => setTimeout(r, 10));
@@ -129,6 +129,9 @@ describe('logger — flush', () => {
   beforeEach(async () => {
     await db.logs.clear();
     vi.clearAllMocks();
+    // Ownership is module state, so it is set explicitly rather than inherited
+    // from whichever test ran last.
+    setLogUser(null);
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true, writable: true });
   });
 
@@ -160,7 +163,10 @@ describe('logger — flush', () => {
     expect(await db.logs.where('sent').equals(0).count()).toBe(0);
   });
 
-  it('marks a pre-auth line as such rather than silently attributing it', async () => {
+  it('marks a genuinely signed-out line as pre-auth', async () => {
+    // Ownership resolved, and the answer was "nobody". Distinct from the
+    // startup case below, where nobody had looked yet.
+    setLogUser(null);
     mocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'whoever-logged-in' } } } });
     mocks.insert.mockResolvedValue({ error: null });
 
@@ -171,6 +177,28 @@ describe('logger — flush', () => {
     const rows = mocks.insert.mock.calls[0][0];
     expect(rows[0].user_id).toBe('whoever-logged-in');
     expect(rows[0].context.captured_before_auth).toBe(true);
+    expect(rows[0].context.owner_unknown).toBeUndefined();
+  });
+
+  it('marks a startup line as owner_unknown, not as pre-auth', async () => {
+    // The app renders before getSession() resolves, so anything logged in that
+    // window has an owner nobody has established yet. Labelling it
+    // captured_before_auth would assert something that was never checked.
+    await db.logs.add({
+      session_id: 'boot', level: 'error', event: 'ui.error_boundary',
+      context: {}, occurred_at: new Date().toISOString(),
+      user_id: null, owner_known: 0, sent: 0,
+    });
+
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'signed-in-later' } } } });
+    mocks.insert.mockResolvedValue({ error: null });
+
+    await flushLogs();
+
+    const rows = mocks.insert.mock.calls[0][0];
+    expect(rows[0].event).toBe('ui.error_boundary');
+    expect(rows[0].context.owner_unknown).toBe(true);
+    expect(rows[0].context.captured_before_auth).toBeUndefined();
   });
 
   it('keeps entries and does not log about itself when the insert fails', async () => {
@@ -196,11 +224,11 @@ describe('logger — flush', () => {
     await db.logs.bulkAdd([
       {
         session_id: 'shared-device', level: 'error', event: 'report.pdf_failed',
-        context: {}, occurred_at: new Date().toISOString(), user_id: 'user-A', sent: 0,
+        context: {}, occurred_at: new Date().toISOString(), user_id: 'user-A', owner_known: 1, sent: 0,
       },
       {
         session_id: 'shared-device', level: 'error', event: 'sync.run_failed',
-        context: {}, occurred_at: new Date().toISOString(), user_id: 'user-B', sent: 0,
+        context: {}, occurred_at: new Date().toISOString(), user_id: 'user-B', owner_known: 1, sent: 0,
       },
     ]);
 

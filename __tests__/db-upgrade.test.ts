@@ -55,6 +55,7 @@ describe('FieldProofOfflineDB v1 → v2 upgrade', () => {
       context: {},
       occurred_at: new Date().toISOString(),
       user_id: null,
+      owner_known: 1,
       sent: 0,
     });
     expect(await db.logs.count()).toBe(1);
