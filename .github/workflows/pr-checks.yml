@@ -47,14 +47,15 @@ jobs:
       - name: Test
         run: npm test
 
-      # Placeholder Supabase values. Vite inlines VITE_* at build time, and
-      # CI has no .env -- without these the bundle bakes in `undefined`, which
-      # is the exact failure that white-screened production earlier. The build
-      # itself does not execute client.ts, so it would pass either way; these
-      # make the artifact honest rather than the build green. Never used to
-      # reach a real project.
+      # No environment is supplied, deliberately.
+      #
+      # This is a verification build -- the artifact is discarded, and Vercel
+      # produces the real one with real values. Vite only bundles client.ts
+      # here, it never executes it, so missing VITE_* vars cannot fail the
+      # build. Supplying invented placeholder credentials would imply they
+      # matter when nothing consumes them.
+      #
+      # If a representative build is ever needed (e.g. bundle-size checks
+      # against real config), use repository secrets rather than fake values.
       - name: Build
         run: npm run build
-        env:
-          VITE_SUPABASE_URL: https://placeholder.supabase.co
-          VITE_SUPABASE_ANON_KEY: placeholder-anon-key-for-build-only

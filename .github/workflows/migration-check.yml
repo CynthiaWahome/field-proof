@@ -34,12 +34,21 @@ jobs:
         with:
           version: latest
 
-      # Boots the full local stack (Postgres, auth, storage) and applies every
-      # file in supabase/migrations in filename order. Fails on the first error.
+      # This runs entirely in Docker ON THE RUNNER. It never connects to the
+      # hosted Supabase project -- no secrets, no network, nothing shared. The
+      # whole stack is created and destroyed inside this job, which is why the
+      # workflow needs no credentials at all. `project_id` in config.toml only
+      # names the local containers; it is not a connection.
       #
-      # The full stack matters rather than bare Postgres: these migrations touch
-      # auth.users, storage.buckets and auth.uid(), none of which exist in a
-      # plain Postgres container.
+      # Why the full Supabase stack rather than a bare `postgres:17` service
+      # container: these migrations reference auth.users, storage.buckets,
+      # auth.uid() and auth.role(). Those schemas are created by Supabase's own
+      # services, not by Postgres. Against plain Postgres the very first
+      # migration dies on `relation "auth.users" does not exist`.
+      #
+      # We could hand-create stub auth/storage schemas to make bare Postgres
+      # work, but then the tests pass against a fake that drifts from the real
+      # thing -- which is the failure mode this workflow exists to catch.
       - name: Start Supabase and apply all migrations
         run: supabase start
 
