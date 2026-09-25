@@ -70,14 +70,27 @@ jobs:
 
           cat /tmp/tsc.log
           COUNT=$(grep -cE '^src/.*error TS' /tmp/tsc.log || true)
-          echo "type errors: ${COUNT} (baseline ${TYPE_ERROR_BASELINE}), tsc exit ${STATUS}"
+          TOTAL=$(grep -cE 'error TS[0-9]+' /tmp/tsc.log || true)
+          OTHER=$((TOTAL - COUNT))
+          echo "type errors: ${COUNT} in src/, ${OTHER} elsewhere, ${TOTAL} total (baseline ${TYPE_ERROR_BASELINE}), tsc exit ${STATUS}"
 
-          # A compiler that dies before emitting any src/ diagnostic -- a broken
-          # tsconfig, a missing dependency, an OOM -- yields COUNT=0, which would
-          # otherwise sail through as "no errors". A gate that passes while
-          # broken is worse than no gate, because it gets trusted.
-          if [ "${STATUS}" -ne 0 ] && [ "${COUNT}" -eq 0 ]; then
-            echo "::error::tsc exited ${STATUS} without reporting a single src/ diagnostic -- treat this as a toolchain or config failure, not a clean run."
+          # The baseline forgives a known number of src/ diagnostics and nothing
+          # else. A diagnostic outside src/ -- a config error, something in
+          # vite.config.ts -- would otherwise ride along invisibly: STATUS is
+          # non-zero but COUNT is still within baseline, so neither of the checks
+          # below would fire.
+          if [ "${OTHER}" -gt 0 ]; then
+            echo "::error::tsc reported ${OTHER} diagnostic(s) outside src/. The baseline covers src/ only."
+            grep -E 'error TS[0-9]+' /tmp/tsc.log | grep -vE '^src/' || true
+            exit 1
+          fi
+
+          # A compiler that dies before emitting any diagnostic at all -- an
+          # unreadable tsconfig, a missing dependency, an OOM kill -- yields a
+          # count of zero, which would otherwise sail through as "no errors". A
+          # gate that passes while broken is worse than no gate: it gets trusted.
+          if [ "${STATUS}" -ne 0 ] && [ "${TOTAL}" -eq 0 ]; then
+            echo "::error::tsc exited ${STATUS} without reporting a single diagnostic -- treat this as a toolchain or config failure, not a clean run."
             exit 1
           fi
 
