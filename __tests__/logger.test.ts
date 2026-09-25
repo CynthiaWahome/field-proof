@@ -65,6 +65,34 @@ describe('logger — redaction', () => {
     expect(entry.context.preview).toBe('[redacted]');
   });
 
+  it('redacts a JWT embedded in longer error text, not just a bare one', async () => {
+    logger.error('auth.get_session_failed', {
+      error: new Error(
+        'Invalid Refresh Token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig was rejected',
+      ),
+    });
+    await settle();
+
+    const [entry] = await getDiagnostics();
+    const err = entry.context.error as Record<string, unknown>;
+    // The reason survives; only the credential inside it is removed.
+    expect(err.message).toContain('Invalid Refresh Token');
+    expect(err.message).toContain('was rejected');
+    expect(err.message).not.toContain('eyJhbGci');
+    expect(err.message).toContain('[redacted]');
+  });
+
+  it('redacts a token query parameter wherever it appears', async () => {
+    logger.error('photos.sign_urls_failed', {
+      detail: 'GET https://x.co/a.jpg?width=10&access_token=abc123secret failed with 403',
+    });
+    await settle();
+
+    const [entry] = await getDiagnostics();
+    expect(entry.context.detail).not.toContain('abc123secret');
+    expect(entry.context.detail).toContain('403');
+  });
+
   it('serialises an Error instead of flattening it to {}', async () => {
     logger.error('report.pdf_failed', { error: new TypeError('boom') });
     await settle();
@@ -160,6 +188,33 @@ describe('logger — flush', () => {
     // logged itself would add a row here, and then another on the next attempt.
     expect(await db.logs.count()).toBe(before);
     expect(await db.logs.where('sent').equals(0).count()).toBe(before);
+  });
+
+  it('never uploads one user\'s entries under another user\'s session', async () => {
+    // A shared device: user A logs something, then user B signs in. Ownership is
+    // stamped when the entry is written, so B's flush must leave A's row alone.
+    await db.logs.bulkAdd([
+      {
+        session_id: 'shared-device', level: 'error', event: 'report.pdf_failed',
+        context: {}, occurred_at: new Date().toISOString(), user_id: 'user-A', sent: 0,
+      },
+      {
+        session_id: 'shared-device', level: 'error', event: 'sync.run_failed',
+        context: {}, occurred_at: new Date().toISOString(), user_id: 'user-B', sent: 0,
+      },
+    ]);
+
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-B' } } } });
+    mocks.insert.mockResolvedValue({ error: null });
+
+    await flushLogs();
+
+    const rows = mocks.insert.mock.calls[0][0];
+    expect(rows).toHaveLength(1);
+    expect(rows[0].user_id).toBe('user-B');
+    expect(rows[0].event).toBe('sync.run_failed');
+    // A's entry is untouched, still waiting for A.
+    expect(await db.logs.where('sent').equals(0).count()).toBe(1);
   });
 
   it('does not attempt a flush while offline', async () => {

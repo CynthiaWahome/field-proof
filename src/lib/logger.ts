@@ -46,6 +46,21 @@ function resolveSessionId(): string {
 
 export const SESSION_ID = resolveSessionId();
 
+/**
+ * The authenticated user as of right now, kept in sync by startLogFlushing.
+ *
+ * write() is synchronous and must stay that way -- logging cannot sit on the
+ * caller's critical path -- so ownership is read from here rather than awaited.
+ * Stamping it at write time is what stops one person's entries being uploaded
+ * under the next person's session when a device is shared, which on a field
+ * crew is normal rather than exceptional.
+ */
+let currentUserId: string | null = null;
+
+export function setLogUser(userId: string | null): void {
+  currentUserId = userId;
+}
+
 const APP_MODE = import.meta.env.MODE ?? 'unknown';
 
 // ---------------------------------------------------------------------------
@@ -72,23 +87,42 @@ const DENIED_KEYS = new Set([
 const MAX_STRING = 500;
 const MAX_DEPTH = 4;
 
-function looksSensitive(value: string): boolean {
+/**
+ * A JWT anywhere in the string, not only at the start. Supabase surfaces tokens
+ * inside longer error text, so an anchored match missed exactly the case that
+ * matters. `eyJ` is base64 for `{"`, so this needs a header segment, a dot and a
+ * payload segment -- specific enough not to fire on ordinary prose.
+ */
+const JWT_PATTERN = /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{2,}(?:\.[A-Za-z0-9_-]*)?/g;
+
+/** `token=<value>` in a query string, however deep in the text it appears. */
+const TOKEN_PARAM_PATTERN = /([?&](?:access_token|refresh_token|token|apikey)=)[^&\s"']+/gi;
+
+/** The whole value is a credential or a local handle; nothing of it is safe. */
+function isWhollySensitive(value: string): boolean {
   return (
     value.includes('/storage/v1/object/sign') ||
-    value.includes('token=') ||
-    /^ey[A-Za-z0-9_-]{10,}\./.test(value) || // a JWT
     value.startsWith('blob:') ||
     value.startsWith('data:')
   );
 }
 
+/**
+ * Redacts in place rather than discarding the whole string, so an error message
+ * that happens to embed a token still says what went wrong.
+ */
+function scrubString(value: string): string {
+  if (isWhollySensitive(value)) return REDACTED;
+  const scrubbed = value
+    .replace(JWT_PATTERN, REDACTED)
+    .replace(TOKEN_PARAM_PATTERN, `$1${REDACTED}`);
+  return scrubbed.length > MAX_STRING ? `${scrubbed.slice(0, MAX_STRING)}…[truncated]` : scrubbed;
+}
+
 function sanitize(value: unknown, depth = 0): unknown {
   if (value === null || value === undefined) return value;
 
-  if (typeof value === 'string') {
-    if (looksSensitive(value)) return REDACTED;
-    return value.length > MAX_STRING ? `${value.slice(0, MAX_STRING)}…[truncated]` : value;
-  }
+  if (typeof value === 'string') return scrubString(value);
 
   if (typeof value === 'number' || typeof value === 'boolean') return value;
 
@@ -96,10 +130,12 @@ function sanitize(value: unknown, depth = 0): unknown {
   // non-enumerable, so a raw error logs as {}. That silent emptiness is half of
   // why the old console.error calls were useless even when someone read them.
   if (value instanceof Error) {
+    // message and stack were previously passed through raw. Supabase error text
+    // can carry a token or a signed URL, so both go through the scrubber.
     return {
-      name: value.name,
-      message: value.message,
-      stack: typeof value.stack === 'string' ? value.stack.slice(0, 2000) : undefined,
+      name: scrubString(value.name),
+      message: scrubString(value.message),
+      stack: typeof value.stack === 'string' ? scrubString(value.stack.slice(0, 2000)) : undefined,
     };
   }
 
@@ -170,7 +206,7 @@ function toConsole(entry: BufferedLogEntry): void {
 
 async function toBuffer(entry: BufferedLogEntry): Promise<void> {
   try {
-    await db.logs.add(entry);
+    const newId = await db.logs.add(entry);
 
     // Trim oldest-sent-first. Entries still waiting to go out are worth more
     // than ones already in Postgres, so they are evicted last.
@@ -181,8 +217,13 @@ async function toBuffer(entry: BufferedLogEntry): Promise<void> {
       const ids = sent.map((r) => r.id!).filter((id) => id !== undefined);
       if (ids.length) await db.logs.bulkDelete(ids);
       if (ids.length < excess) {
-        const oldest = await db.logs.orderBy('occurred_at').limit(excess - ids.length).toArray();
-        await db.logs.bulkDelete(oldest.map((r) => r.id!).filter((id) => id !== undefined));
+        // Ordered by primary key, not by occurred_at. occurred_at is the device
+        // clock: if it moves backward, the newest rows carry the oldest stamps
+        // and get evicted first -- including the one just written.
+        const oldest = await db.logs.orderBy(':id').limit(excess - ids.length).toArray();
+        await db.logs.bulkDelete(
+          oldest.map((r) => r.id!).filter((id) => id !== undefined && id !== newId),
+        );
       }
     }
   } catch (err) {
@@ -216,7 +257,14 @@ export async function flushLogs(): Promise<void> {
     const userId = session?.user?.id;
     if (!userId) return;
 
-    const pending = await db.logs.where('sent').equals(0).limit(FLUSH_BATCH).toArray();
+    // Filtered by ownership BEFORE limiting. Taking a fixed-size batch first
+    // and filtering after would let another user's backlog starve this one's.
+    const pending = await db.logs
+      .where('sent')
+      .equals(0)
+      .filter((entry) => entry.user_id === null || entry.user_id === userId)
+      .limit(FLUSH_BATCH)
+      .toArray();
     if (!pending.length) return;
 
     const rows = pending.map((entry) => ({
@@ -234,9 +282,9 @@ export async function flushLogs(): Promise<void> {
       // input is `unknown`, so that guarantee lives in the function rather than
       // in the type. Widening LogContext to Json instead would make every call
       // site fight the type for no gain.
-      context: (entry.user_id
-        ? entry.context
-        : { ...entry.context, captured_before_auth: true }) as Json,
+      context: (entry.user_id === null
+        ? { ...entry.context, captured_before_auth: true }
+        : entry.context) as Json,
       app_version: APP_MODE,
       user_agent: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 300) : null,
       occurred_at: entry.occurred_at,
@@ -275,7 +323,7 @@ function write(level: LogLevel, event: string, context: LogContext = {}): void {
     message: typeof message === 'string' ? message : undefined,
     context: (sanitize(rest) as LogContext) ?? {},
     occurred_at: new Date().toISOString(),
-    user_id: null,
+    user_id: currentUserId,
     sent: 0,
   };
 
@@ -342,6 +390,17 @@ export function startLogFlushing(): void {
     diagnosticsJson: getDiagnostics,
     flush: flushLogs,
   };
+
+  // Keep ownership current. Without this, currentUserId stays null and every
+  // entry would be attributed at flush time to whoever happens to be signed in.
+  void supabase.auth.getSession().then(({ data: { session } }) => {
+    setLogUser(session?.user?.id ?? null);
+  });
+  supabase.auth.onAuthStateChange((_event, session) => {
+    setLogUser(session?.user?.id ?? null);
+    // Signing in is the moment a pre-auth backlog can finally be sent.
+    if (session?.user?.id) void flushLogs();
+  });
 
   void flushLogs();
   window.setInterval(() => void flushLogs(), FLUSH_INTERVAL_MS);
