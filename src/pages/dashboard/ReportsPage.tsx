@@ -12,7 +12,6 @@ import { generatePDF } from '@/lib/report-pdf';
 import { generateExcel } from '@/lib/report-excel';
 import { generatePPTX } from '@/lib/report-pptx';
 import { withResolvedPhotos } from '@/lib/photo-urls';
-import { uploadPhoto } from '@/lib/sync';
 
 const ReportsPage = () => {
   const { user } = useAuth();
@@ -152,19 +151,17 @@ const ReportsPage = () => {
         blob = await generatePDF(report);
         filename = `${baseName}.pdf`;
 
-        // Archive the generated report. This goes through the upload-photo
-        // Edge Function like every other write: the bucket is private as of
-        // 20240325000009 and grants no INSERT to authenticated users, so a
-        // direct upload here would now be rejected by RLS.
-        try {
-          await uploadPhoto(blob, `${baseName}.pdf`);
-        } catch (archiveErr) {
-          // Archiving is best-effort -- the user still gets their download.
-          console.error('Failed to archive report:', archiveErr);
-        }
-
         {
-          // Upsert weekly_report record
+          // The generated PDF used to be uploaded to storage here. That upload
+          // was removed: weekly_reports has no column to hold a report file
+          // (only supervisor_signed_url and manager_signed_url, which are
+          // signatures), nothing read it back, and the getPublicUrl result was
+          // computed and discarded. Every report generation wrote a file that
+          // nothing could ever retrieve, and paid storage for it forever.
+          // Archiving reports properly is a feature, tracked separately.
+          //
+          // The upsert below is the part that does real work -- it creates the
+          // weekly_reports row that the approval screens read.
           await supabase.from('weekly_reports').upsert(
             {
               allocation_id: selectedAllocation,
