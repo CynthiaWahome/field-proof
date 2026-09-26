@@ -77,8 +77,22 @@ Deno.serve(async (req) => {
   const requestId = crypto.randomUUID();
   const startedAt = Date.now();
 
+  // Who the caller is, once known. Declared out here so the catch-all and the
+  // pre-auth exits can report it too -- explicitly null when the request never
+  // got far enough to identify anyone, rather than omitting the field and
+  // leaving a reader to wonder whether it was unknown or merely not logged.
+  let userId: string | null = null;
+
+  // Per request, so user_id cannot be forgotten at a call site and cannot leak
+  // between concurrent invocations the way a module-level variable would.
+  const emit = (
+    level: 'info' | 'warn' | 'error',
+    event: string,
+    fields: Record<string, unknown> = {},
+  ) => log(level, event, requestId, { user_id: userId, ...fields });
+
   if (req.method !== 'POST') {
-    log('warn', 'rejected', requestId, { reason: 'method_not_allowed', status: 405, method: req.method });
+    emit('warn', 'rejected', { reason: 'method_not_allowed', status: 405, method: req.method });
     return json({ error: 'Method not allowed' }, 405);
   }
 
@@ -88,7 +102,7 @@ Deno.serve(async (req) => {
     // body -- a body field would let a caller write into another worker's space.
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
-      log('warn', 'rejected', requestId, { reason: 'missing_auth_header', status: 401 });
+      emit('warn', 'rejected', { reason: 'missing_auth_header', status: 401 });
       return json({ error: 'Missing Authorization header' }, 401);
     }
 
@@ -99,10 +113,11 @@ Deno.serve(async (req) => {
     );
 
     const { data: { user }, error: userError } = await userClient.auth.getUser();
+    if (user) userId = user.id;
     if (userError || !user) {
       // The reason the token failed matters: an expired session and a malformed
       // one are the same 401 to the caller but different bugs to us.
-      log('warn', 'rejected', requestId, {
+      emit('warn', 'rejected', {
         reason: 'invalid_session',
         status: 401,
         auth_error: userError?.message ?? 'no user on token',
@@ -116,10 +131,9 @@ Deno.serve(async (req) => {
     const filename = (form.get('filename') as string | null) ?? 'photo.jpg';
 
     if (!(file instanceof File)) {
-      log('warn', 'rejected', requestId, {
+      emit('warn', 'rejected', {
         reason: 'no_file_provided',
         status: 400,
-        user_id: user.id,
         received_fields: [...form.keys()],
       });
       return json({ error: 'No file provided' }, 400);
@@ -133,8 +147,7 @@ Deno.serve(async (req) => {
     if (mismatch) {
       // Not a rejection -- see the header comment -- but the only durable record
       // that the bytes changed in transit, so it must be visible.
-      log('warn', 'hash_mismatch', requestId, {
-        user_id: user.id,
+      emit('warn', 'hash_mismatch', {
         server_hash: serverHash,
         client_hash: clientHash,
         bytes: file.size,
@@ -162,10 +175,9 @@ Deno.serve(async (req) => {
       });
 
     if (uploadError) {
-      log('error', 'upload_failed', requestId, {
+      emit('error', 'upload_failed', {
         reason: 'storage_write_failed',
         status: 500,
-        user_id: user.id,
         storage_error: uploadError.message,
         bytes: file.size,
         content_type: file.type || 'image/jpeg',
@@ -173,9 +185,8 @@ Deno.serve(async (req) => {
       return json({ error: `Upload failed: ${uploadError.message}` }, 500);
     }
 
-    log('info', 'uploaded', requestId, {
+    emit('info', 'uploaded', {
       status: 200,
-      user_id: user.id,
       bytes: file.size,
       hash_mismatch: mismatch,
       duration_ms: Date.now() - startedAt,
@@ -192,7 +203,7 @@ Deno.serve(async (req) => {
       bytes: file.size,
     });
   } catch (err) {
-    log('error', 'unhandled', requestId, {
+    emit('error', 'unhandled', {
       reason: 'unhandled_exception',
       status: 500,
       error: err instanceof Error ? err.message : String(err),
