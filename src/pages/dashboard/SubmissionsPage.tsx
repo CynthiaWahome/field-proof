@@ -45,7 +45,27 @@ const SubmissionsPage = () => {
     });
     if (error) { toast.error(error.message); return; }
 
-    await supabase.from('submissions').update({ status: 'flagged' }).eq('id', submissionId);
+    // Flagging is two writes, and the second one was never checked. If the flag
+    // row lands but the status update fails or matches no row, the review
+    // record exists while the submission still looks unflagged -- and the screen
+    // used to announce success regardless. `.select('id')` is what makes "no
+    // rows matched" distinguishable from "updated", since an update that
+    // affects nothing is not an error.
+    const { data: updated, error: statusError } = await supabase
+      .from('submissions')
+      .update({ status: 'flagged' })
+      .eq('id', submissionId)
+      .select('id');
+
+    if (statusError || !updated?.length) {
+      toast.error(
+        statusError?.message ??
+          'Flag saved, but the submission could not be marked as flagged. Please try again.',
+      );
+      fetchSubmissions(page);
+      return;
+    }
+
     toast.success('Submission flagged');
     fetchSubmissions(page);
   };
