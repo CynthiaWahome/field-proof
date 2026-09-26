@@ -57,7 +57,7 @@ jobs:
       #
       # Drop TYPE_ERROR_BASELINE to 0 and make this a plain `tsc --noEmit` once
       # that lands.
-      - name: Typecheck (must not exceed the known baseline -- see #62)
+      - name: Typecheck (app baseline-gated, node strict -- see #62)
         env:
           TYPE_ERROR_BASELINE: "2"
         run: |
@@ -68,6 +68,15 @@ jobs:
           STATUS=$?
           set -e
 
+          # tsconfig.app.json includes only `src`, so the run above never looks
+          # at vite.config.ts -- and the Build step runs vite, not tsc, so a type
+          # error in the build config could reach main unchallenged. The node
+          # project is checked strictly: it is clean today and there is no
+          # backlog to forgive, so any error here fails the step outright.
+          echo "--- tsconfig.node.json ---"
+          npx tsc -p tsconfig.node.json --noEmit
+
+          echo "--- tsconfig.app.json ---"
           cat /tmp/tsc.log
           COUNT=$(grep -cE '^src/.*error TS' /tmp/tsc.log || true)
           TOTAL=$(grep -cE 'error TS[0-9]+' /tmp/tsc.log || true)
