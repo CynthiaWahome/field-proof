@@ -93,6 +93,28 @@ describe('logger — redaction', () => {
     expect(entry.context.detail).toContain('403');
   });
 
+  it('redacts a coordinate pair embedded in an arbitrary string', async () => {
+    // A 404 path is user-controlled text. Denying keys named `latitude` only
+    // covers values handed over deliberately; the contract is that a position
+    // never reaches diagnostics at all.
+    logger.warn('nav.route_not_found', { path: '/site/-1.286389,36.817223/photos' });
+    await settle();
+
+    const [entry] = await getDiagnostics();
+    expect(entry.context.path).not.toContain('1.286389');
+    expect(entry.context.path).toContain('[redacted]');
+    // The useful part of the route survives.
+    expect(entry.context.path).toContain('/site/');
+  });
+
+  it('leaves ordinary numbers alone', async () => {
+    logger.info('report.generated', { detail: 'took 1.25s, version 2.10.1, cost 1200.50' });
+    await settle();
+
+    const [entry] = await getDiagnostics();
+    expect(entry.context.detail).toBe('took 1.25s, version 2.10.1, cost 1200.50');
+  });
+
   it('serialises an Error instead of flattening it to {}', async () => {
     logger.error('report.pdf_failed', { error: new TypeError('boom') });
     await settle();

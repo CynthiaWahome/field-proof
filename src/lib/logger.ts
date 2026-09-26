@@ -106,6 +106,19 @@ const JWT_PATTERN = /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{2,}(?:\.[A-Za-z0-9_-]*)
 /** `token=<value>` in a query string, however deep in the text it appears. */
 const TOKEN_PARAM_PATTERN = /([?&](?:access_token|refresh_token|token|apikey)=)[^&\s"']+/gi;
 
+/**
+ * A coordinate pair embedded in free text -- a 404 path, an error message, any
+ * user-controlled string that happens to carry a position.
+ *
+ * Denying keys named `latitude` and the like only covers values we hand over
+ * deliberately. This module's contract is that a position never reaches
+ * diagnostics at all, and a contract that holds only for well-named fields is
+ * not a contract. Four decimal places is roughly eleven metres, which is
+ * precise enough to be a location and specific enough not to match ordinary
+ * numbers like a version string or a price.
+ */
+const COORD_PAIR_PATTERN = /-?\d{1,3}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}/g;
+
 /** The whole value is a credential or a local handle; nothing of it is safe. */
 function isWhollySensitive(value: string): boolean {
   return (
@@ -123,7 +136,8 @@ function scrubString(value: string): string {
   if (isWhollySensitive(value)) return REDACTED;
   const scrubbed = value
     .replace(JWT_PATTERN, REDACTED)
-    .replace(TOKEN_PARAM_PATTERN, `$1${REDACTED}`);
+    .replace(TOKEN_PARAM_PATTERN, `$1${REDACTED}`)
+    .replace(COORD_PAIR_PATTERN, REDACTED);
   return scrubbed.length > MAX_STRING ? `${scrubbed.slice(0, MAX_STRING)}…[truncated]` : scrubbed;
 }
 

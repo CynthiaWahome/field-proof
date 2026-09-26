@@ -127,7 +127,17 @@ Deno.serve(async (req) => {
 
     const form = await req.formData();
     const file = form.get('file');
-    const clientHash = (form.get('client_hash') as string | null) ?? null;
+    // The caller controls this field completely. Anything that is not a
+    // SHA-256 digest is not a hash, and echoing an unvalidated value into the
+    // logs would let a caller write whatever they liked -- an access token, a
+    // signed URL -- into a place people read with an expectation of safety.
+    // Validated first, so what gets recorded is known to be 64 hex characters.
+    const rawClientHash = (form.get('client_hash') as string | null) ?? null;
+    const clientHash =
+      rawClientHash !== null && /^[0-9a-f]{64}$/i.test(rawClientHash)
+        ? rawClientHash.toLowerCase()
+        : null;
+    const clientHashMalformed = rawClientHash !== null && clientHash === null;
     const filename = (form.get('filename') as string | null) ?? 'photo.jpg';
 
     if (!(file instanceof File)) {
@@ -143,6 +153,13 @@ Deno.serve(async (req) => {
     const bytes = await file.arrayBuffer();
     const serverHash = await sha256Hex(bytes);
     const mismatch = clientHash !== null && clientHash !== serverHash;
+
+    // Worth surfacing on its own: a caller sending something that is not a
+    // digest is either a broken client or someone probing. Neither the value
+    // nor its length is logged -- only that it happened.
+    if (clientHashMalformed) {
+      emit('warn', 'client_hash_malformed', { status: 200 });
+    }
 
     if (mismatch) {
       // Not a rejection -- see the header comment -- but the only durable record
