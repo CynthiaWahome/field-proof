@@ -19,7 +19,6 @@ export function mapOfflineSubmissionToDB(item: OfflineSubmission, urls: { before
     before_photo_client_hash: item.before_photo_client_hash || null,
     after_photo_client_hash: item.after_photo_client_hash || null,
     photo_hash_mismatch: item.photo_hash_mismatch ?? false,
-    photo_url: urls.before || item.before_photo_url || null, // Legacy compatibility
     latitude: item.latitude || null,
     longitude: item.longitude || null,
     location_name: item.location_name || null,

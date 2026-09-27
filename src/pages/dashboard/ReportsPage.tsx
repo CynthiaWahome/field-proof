@@ -12,6 +12,7 @@ import { generatePDF } from '@/lib/report-pdf';
 import { generateExcel } from '@/lib/report-excel';
 import { generatePPTX } from '@/lib/report-pptx';
 import { withResolvedPhotos } from '@/lib/photo-urls';
+import { fetchRegions, fetchAllocations } from '@/lib/report-filters';
 
 const ReportsPage = () => {
   const { user } = useAuth();
@@ -48,59 +49,20 @@ const ReportsPage = () => {
   // Load regions when project changes
   useEffect(() => {
     if (!selectedProject) { setRegions([]); return; }
-    supabase
-      .from('regions')
-      .select('id, name')
-      .eq('project_id', selectedProject)
-      .then(({ data }) => {
-        setRegions(data || []);
-        setSelectedRegion('');
-        setSelectedAllocation('');
-      });
+    void (async () => {
+      setRegions(await fetchRegions(selectedProject));
+      setSelectedRegion('');
+      setSelectedAllocation('');
+    })();
   }, [selectedProject]);
 
   // Load allocations when region changes
   useEffect(() => {
     if (!selectedRegion) { setAllocations([]); return; }
-    supabase
-      .from('allocations')
-      .select('id, field_worker_id, profiles!allocations_field_worker_id_fkey(full_name)')
-      .eq('region_id', selectedRegion)
-      .then(async ({ data, error }) => {
-        // Fallback: if FK join fails, manually get profiles
-        if (error || !data) {
-          const { data: allocs } = await supabase
-            .from('allocations')
-            .select('id, field_worker_id')
-            .eq('region_id', selectedRegion);
-
-          if (allocs?.length) {
-            const pIds = [...new Set(allocs.map((a) => a.field_worker_id))];
-            const { data: profiles } = await supabase
-              .from('profiles')
-              .select('user_id, full_name')
-              .in('user_id', pIds);
-
-            const profMap = new Map(profiles?.map((p) => [p.user_id, p.full_name]) || []);
-            setAllocations(
-              allocs.map((a) => ({
-                ...a,
-                field_worker_name: profMap.get(a.field_worker_id) || 'Unknown',
-              }))
-            );
-          } else {
-            setAllocations([]);
-          }
-        } else {
-          setAllocations(
-            data.map((a: any) => ({
-              ...a,
-              field_worker_name: a.profiles?.full_name || 'Unknown',
-            }))
-          );
-        }
-        setSelectedAllocation('');
-      });
+    void (async () => {
+      setAllocations(await fetchAllocations(selectedRegion));
+      setSelectedAllocation('');
+    })();
   }, [selectedRegion]);
 
   const canGenerate = selectedAllocation && weekStart && weekEnd;

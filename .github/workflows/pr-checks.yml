@@ -44,6 +44,71 @@ jobs:
         run: npm run lint
         continue-on-error: true
 
+      # Typecheck was absent, which is how nine errors accumulated on dev
+      # unnoticed -- including one that made every offline submission sync fail
+      # (#62). vite build does not typecheck, so nothing else here would catch it.
+      #
+      # Gated on a count rather than on zero. Two TS2589 "type instantiation is
+      # excessively deep" errors remain, and they are a compiler resource limit
+      # rather than a defect: TypeScript's instantiation counter is program-wide,
+      # so the pair surfaces in whichever file happens to cross it and moves when
+      # unrelated files change. Suppressing them in place would therefore drift.
+      # Clearing them needs a TypeScript upgrade evaluation, tracked in #62.
+      #
+      # Drop TYPE_ERROR_BASELINE to 0 and make this a plain `tsc --noEmit` once
+      # that lands.
+      - name: Typecheck (app baseline-gated, node strict -- see #62)
+        env:
+          TYPE_ERROR_BASELINE: "2"
+        run: |
+          # `set +e` around the compiler because the default shell is `bash -e`:
+          # a non-zero tsc would abort the step before its status could be read.
+          set +e
+          npx tsc -p tsconfig.app.json --noEmit > /tmp/tsc.log 2>&1
+          STATUS=$?
+          set -e
+
+          # tsconfig.app.json includes only `src`, so the run above never looks
+          # at vite.config.ts -- and the Build step runs vite, not tsc, so a type
+          # error in the build config could reach main unchallenged. The node
+          # project is checked strictly: it is clean today and there is no
+          # backlog to forgive, so any error here fails the step outright.
+          echo "--- tsconfig.node.json ---"
+          npx tsc -p tsconfig.node.json --noEmit
+
+          echo "--- tsconfig.app.json ---"
+          cat /tmp/tsc.log
+          COUNT=$(grep -cE '^src/.*error TS' /tmp/tsc.log || true)
+          TOTAL=$(grep -cE 'error TS[0-9]+' /tmp/tsc.log || true)
+          OTHER=$((TOTAL - COUNT))
+          echo "type errors: ${COUNT} in src/, ${OTHER} elsewhere, ${TOTAL} total (baseline ${TYPE_ERROR_BASELINE}), tsc exit ${STATUS}"
+
+          # The baseline forgives a known number of src/ diagnostics and nothing
+          # else. A diagnostic outside src/ -- a config error, something in
+          # vite.config.ts -- would otherwise ride along invisibly: STATUS is
+          # non-zero but COUNT is still within baseline, so neither of the checks
+          # below would fire.
+          if [ "${OTHER}" -gt 0 ]; then
+            echo "::error::tsc reported ${OTHER} diagnostic(s) outside src/. The baseline covers src/ only."
+            grep -E 'error TS[0-9]+' /tmp/tsc.log | grep -vE '^src/' || true
+            exit 1
+          fi
+
+          # A compiler that dies before emitting any diagnostic at all -- an
+          # unreadable tsconfig, a missing dependency, an OOM kill -- yields a
+          # count of zero, which would otherwise sail through as "no errors". A
+          # gate that passes while broken is worse than no gate: it gets trusted.
+          if [ "${STATUS}" -ne 0 ] && [ "${TOTAL}" -eq 0 ]; then
+            echo "::error::tsc exited ${STATUS} without reporting a single diagnostic -- treat this as a toolchain or config failure, not a clean run."
+            exit 1
+          fi
+
+          if [ "${COUNT}" -gt "${TYPE_ERROR_BASELINE}" ]; then
+            echo "::error::Typecheck errors increased to ${COUNT}, above the baseline of ${TYPE_ERROR_BASELINE}."
+            grep -E '^src/.*error TS' /tmp/tsc.log || true
+            exit 1
+          fi
+
       - name: Test
         run: npm test
 

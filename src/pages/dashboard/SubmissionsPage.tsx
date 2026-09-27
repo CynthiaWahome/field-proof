@@ -34,14 +34,54 @@ const SubmissionsPage = () => {
 
   const handleFlag = async (submissionId: string) => {
     if (!user) return;
-    const { error } = await supabase.from('report_flags').insert({
-      submission_id: submissionId,
-      flagged_by: user.id,
-      reason: 'Flagged for review',
-    });
-    if (error) { toast.error(error.message); return; }
 
-    await supabase.from('submissions').update({ status: 'flagged' }).eq('id', submissionId);
+    // Flagging is two writes, and the first one may already have happened. When
+    // the status update below fails, the flag row survives and the button comes
+    // back -- so a retry would insert a second flag for the same submission.
+    // Checking first makes the retry path repeatable instead of duplicating.
+    const { data: alreadyFlagged, error: lookupError } = await supabase
+      .from('report_flags')
+      .select('id')
+      .eq('submission_id', submissionId)
+      .eq('flagged_by', user.id)
+      .limit(1);
+
+    if (lookupError) { toast.error(lookupError.message); return; }
+
+    if (!alreadyFlagged?.length) {
+      const { error } = await supabase.from('report_flags').insert({
+        submission_id: submissionId,
+        flagged_by: user.id,
+        // fraud_type is NOT NULL with no default, so omitting it failed every
+        // flag attempt. This is the manual, reviewer-initiated case; automated
+        // detectors should use their own value when they exist.
+        fraud_type: 'manual_review',
+        reason: 'Flagged for review',
+      });
+      if (error) { toast.error(error.message); return; }
+    }
+
+    // The second write, which was never checked. If the flag row lands but this
+    // fails or matches no row, the review record exists while the submission
+    // still looks unflagged -- and the screen used to announce success
+    // regardless. `.select('id')` is what makes "no rows matched"
+    // distinguishable from "updated", since an update affecting nothing is not
+    // an error.
+    const { data: updated, error: statusError } = await supabase
+      .from('submissions')
+      .update({ status: 'flagged' })
+      .eq('id', submissionId)
+      .select('id');
+
+    if (statusError || !updated?.length) {
+      toast.error(
+        statusError?.message ??
+          'Flag saved, but the submission could not be marked as flagged. Please try again.',
+      );
+      fetchSubmissions(page);
+      return;
+    }
+
     toast.success('Submission flagged');
     fetchSubmissions(page);
   };
