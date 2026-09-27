@@ -17,6 +17,16 @@ export interface FieldWorkerProject {
   is_active: boolean;
   created_at: string;
   rate_per_sqft: number | null;
+  /**
+   * Submissions recorded against this project. Not a column -- it is counted in
+   * loadProjects. The dashboard rendered it before it existed anywhere, so the
+   * count came out blank.
+   *
+   * `null` means the count could not be read. It is deliberately not 0: a
+   * failed query that renders as a confident zero is worse than one that admits
+   * it does not know.
+   */
+  submission_count: number | null;
 }
 
 export const emptyForm = {
@@ -46,7 +56,33 @@ export function useFieldWorkerProjects() {
       .select('*')
       .eq('field_worker_id', user.id)
       .order('created_at', { ascending: false });
-    if (data) setProjects(data as any);
+
+    if (data) {
+      // An exact count per project, asked of the database, rather than fetching
+      // rows and tallying them here. PostgREST caps a response at 1000 rows by
+      // default, so counting what came back silently under-reports for anyone
+      // prolific -- and the wrong number looks entirely plausible.
+      //
+      // head: true means no rows travel at all, only the count.
+      const counts = await Promise.all(
+        data.map(async (project) => {
+          const { count, error } = await supabase
+            .from('submissions')
+            .select('id', { count: 'exact', head: true })
+            .eq('field_worker_id', user.id)
+            .eq('field_worker_project_id', project.id);
+          return error ? null : count ?? 0;
+        }),
+      );
+
+      setProjects(
+        data.map((project, index) => ({
+          ...project,
+          is_active: project.is_active ?? false,
+          submission_count: counts[index],
+        })),
+      );
+    }
     setLoading(false);
   }, [user]);
 

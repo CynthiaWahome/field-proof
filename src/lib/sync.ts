@@ -32,8 +32,9 @@ export async function hashBlob(blob: Blob): Promise<string> {
 async function ensureCompressed(blob: Blob): Promise<Blob> {
   if (blob.size <= COMPRESSION_SKIP_THRESHOLD) return blob;
   console.log('Sync safety net: Compressing large blob', (blob.size / 1024 / 1024).toFixed(2), 'MB');
-  const compressed = (await compressPhoto(blob)) as Blob;
-  return compressed instanceof Blob ? compressed : new Blob([compressed], { type: compressed.type });
+  // compressPhoto resolves to a Blob, so the old `instanceof` ternary had an
+  // unreachable else branch that typed as `never`.
+  return (await compressPhoto(blob)) as Blob;
 }
 
 export interface PhotoUploadResult {

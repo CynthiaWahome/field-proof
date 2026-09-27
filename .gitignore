@@ -2,20 +2,18 @@
 .env
 .env.*
 !.env.example
+# Redundant with .env.* above, and kept deliberately. A duplicate rule guarding
+# secrets costs one line; dropping one for tidiness risks committing a key.
+.env*.local
 
 # Dependencies
 node_modules
 /dist
 /dist-ssr
-package-lock.json
-yarn.lock
-pnpm-lock.yaml
-bun.lockb
 
 # Logs
 logs
 *.log
-dev_log*
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -26,11 +24,6 @@ pnpm-debug.log*
 !.vscode/extensions.json
 .idea
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
 
 # Testing
 /coverage
@@ -40,7 +33,8 @@ pnpm-debug.log*
 
 # Supabase
 supabase/.temp
+supabase/.branches
 .supabase
-e2e_branch_test.js
+
+# Vercel
 .vercel
-.env*.local
