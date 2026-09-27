@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { compressPhoto } from './image-compression';
 import { mapOfflineSubmissionToDB } from './mappers';
 import { SYNC_TIMEOUT_MS, SYNC_INTERVAL_MS, INITIAL_SYNC_DELAY_MS, COMPRESSION_SKIP_THRESHOLD } from './constants';
+import { logger } from '@/lib/logger';
 
 const withTimeout = async <T>(promiseLike: PromiseLike<T>, timeoutMs = SYNC_TIMEOUT_MS): Promise<T> => {
   let timeoutId: number | undefined;
@@ -31,7 +32,7 @@ export async function hashBlob(blob: Blob): Promise<string> {
 // ---- Photo upload ----
 async function ensureCompressed(blob: Blob): Promise<Blob> {
   if (blob.size <= COMPRESSION_SKIP_THRESHOLD) return blob;
-  console.log('Sync safety net: Compressing large blob', (blob.size / 1024 / 1024).toFixed(2), 'MB');
+  logger.info('sync.compressing_large_blob', { megabytes: Number((blob.size / 1024 / 1024).toFixed(2)) });
   // compressPhoto resolves to a Blob, so the old `instanceof` ternary had an
   // unreachable else branch that typed as `never`.
   return (await compressPhoto(blob)) as Blob;
@@ -66,7 +67,7 @@ export async function uploadPhoto(blob: Blob, filename: string): Promise<PhotoUp
   );
 
   if (error) {
-    console.error('upload-photo failed:', error);
+    logger.error('sync.upload_photo_failed', { error });
     throw new Error(`Photo upload failed: ${error.message ?? 'unknown error'}`);
   }
   if (!data?.path || !data?.server_hash) {
@@ -76,7 +77,7 @@ export async function uploadPhoto(blob: Blob, filename: string): Promise<PhotoUp
   if (data.hash_mismatch) {
     // Not fatal. The server hash is what gets stored either way; this is
     // recorded so a reviewer can see the disagreement.
-    console.warn('Photo hash mismatch', { client: clientHash, server: data.server_hash });
+    logger.warn('sync.photo_hash_mismatch', { clientHash, serverHash: data.server_hash });
   }
 
   return {

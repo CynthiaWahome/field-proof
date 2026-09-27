@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { MapPin, CheckCircle } from 'lucide-react';
+import { logger } from '@/lib/logger';
 
 const Login = () => {
   const { session, isVerified } = useAuth();
@@ -30,7 +31,7 @@ const Login = () => {
       const refreshToken = hashParams.get('refresh_token');
 
       if (accessToken && refreshToken) {
-        console.log('Processing email verification...');
+        logger.info('auth.email_verification_started');
         setVerifying(true);
         window.location.hash = '';
         
@@ -40,11 +41,13 @@ const Login = () => {
         });
 
         if (error) {
-          console.error('Verification error:', error);
-          toast.error('Email verification failed');
+          logger.error('auth.email_verification_failed', { error });
+          // Surface the real reason. A generic string here is what made this
+          // failure undiagnosable from the outside -- see issue #60.
+          toast.error(error.message || 'Email verification failed');
           setVerifying(false);
         } else {
-          console.log('Email verified successfully!');
+          logger.info('auth.email_verification_succeeded');
           setEmailVerified(true);
         }
       }
@@ -105,6 +108,10 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
 
+    // Deliberately no email address in any of these. An address identifies a
+    // person, and diagnostics are read by people who do not need to know who.
+    logger.info(isSignUp ? 'auth.sign_up_started' : 'auth.sign_in_started');
+
     try {
       if (isSignUp) {
         const { error } = await supabase.auth.signUp({
@@ -116,13 +123,19 @@ const Login = () => {
           },
         });
         if (error) throw error;
+        logger.info('auth.sign_up_succeeded');
         navigate(`/check-email?email=${encodeURIComponent(email)}`);
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        logger.info('auth.sign_in_succeeded');
         toast.success('Signed in successfully');
       }
     } catch (error: any) {
+      // Previously this was a toast and nothing else: a failed sign-in left no
+      // record anywhere, which is the single thing most worth being able to
+      // look up afterwards.
+      logger.error(isSignUp ? 'auth.sign_up_failed' : 'auth.sign_in_failed', { error });
       toast.error(error.message);
     } finally {
       setLoading(false);
@@ -131,6 +144,7 @@ const Login = () => {
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
+    logger.info('auth.oauth_started', { provider: 'google' });
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -140,6 +154,7 @@ const Login = () => {
       });
       if (error) throw error;
     } catch (error: any) {
+      logger.error('auth.oauth_failed', { provider: 'google', error });
       toast.error(error.message || 'Google sign-in failed');
     } finally {
       setGoogleLoading(false);

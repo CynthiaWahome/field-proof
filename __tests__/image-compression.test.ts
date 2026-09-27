@@ -1,12 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { compressPhoto } from '@/lib/image-compression';
 import * as imageCompressionModule from 'browser-image-compression';
+import { logger } from '@/lib/logger';
 
 vi.mock('browser-image-compression', () => {
   return {
     default: vi.fn(),
   };
 });
+
+// The fallback is asserted through the logger rather than through console, so
+// the test states "this was reported" instead of pinning which sink it reached.
+// It also keeps the fake-timer case away from IndexedDB.
+vi.mock('@/lib/logger', () => ({
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
 
 describe('compressPhoto', () => {
   beforeEach(() => {
@@ -39,14 +47,13 @@ describe('compressPhoto', () => {
     // Second call (Main thread) succeeds
     vi.mocked(imageCompressionModule.default).mockResolvedValueOnce(fakeCompressedFile);
 
-    const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     const result = await compressPhoto(fakeFile);
 
     expect(result).toBe(fakeCompressedFile);
-    expect(consoleWarnSpy).toHaveBeenCalledWith(
-      'WebWorker compression failed or timed out, falling back to main thread',
-      expect.any(Error)
+    expect(logger.warn).toHaveBeenCalledWith(
+      'image.worker_compression_fallback',
+      expect.objectContaining({ error: expect.any(Error) })
     );
     expect(imageCompressionModule.default).toHaveBeenCalledTimes(2);
     expect(imageCompressionModule.default).toHaveBeenLastCalledWith(
@@ -54,7 +61,6 @@ describe('compressPhoto', () => {
       expect.objectContaining({ useWebWorker: false })
     );
 
-    consoleWarnSpy.mockRestore();
   });
 
   it('falls back to main thread if compression times out (12s)', async () => {
@@ -69,7 +75,6 @@ describe('compressPhoto', () => {
     // Second call (Main thread) succeeds
     vi.mocked(imageCompressionModule.default).mockResolvedValueOnce(fakeCompressedFile);
 
-    const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     // Start compression
     const promise = compressPhoto(fakeFile);
@@ -80,13 +85,12 @@ describe('compressPhoto', () => {
     const result = await promise;
 
     expect(result).toBe(fakeCompressedFile);
-    expect(consoleWarnSpy).toHaveBeenCalledWith(
-      'WebWorker compression failed or timed out, falling back to main thread',
-      expect.any(Error)
+    expect(logger.warn).toHaveBeenCalledWith(
+      'image.worker_compression_fallback',
+      expect.objectContaining({ error: expect.any(Error) })
     );
     expect(imageCompressionModule.default).toHaveBeenCalledTimes(2);
 
-    consoleWarnSpy.mockRestore();
     vi.useRealTimers();
   });
 });

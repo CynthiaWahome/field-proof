@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { PHOTO_STORAGE_BUCKET, SIGNED_URL_TTL_SECONDS } from './constants';
+import { logger } from '@/lib/logger';
 
 /**
  * Resolving storage objects to viewable URLs.
@@ -113,7 +114,7 @@ export async function resolvePhotoUrls(
     .createSignedUrls(needsSigning, SIGNED_URL_TTL_SECONDS);
 
   if (error) {
-    console.error('Failed to sign photo URLs:', error);
+    logger.error('photos.sign_urls_failed', { error });
     return resolved;
   }
 

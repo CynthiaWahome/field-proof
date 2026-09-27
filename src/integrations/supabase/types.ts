@@ -155,6 +155,48 @@ export type Database = {
           },
         ]
       }
+      client_events: {
+        Row: {
+          app_version: string | null
+          context: Json
+          event: string
+          id: string
+          level: string
+          message: string | null
+          occurred_at: string
+          received_at: string
+          session_id: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          app_version?: string | null
+          context?: Json
+          event: string
+          id?: string
+          level: string
+          message?: string | null
+          occurred_at: string
+          received_at?: string
+          session_id: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          app_version?: string | null
+          context?: Json
+          event?: string
+          id?: string
+          level?: string
+          message?: string | null
+          occurred_at?: string
+          received_at?: string
+          session_id?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       field_worker_projects: {
         Row: {
           county: string | null

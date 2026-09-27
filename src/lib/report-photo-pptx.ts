@@ -1,5 +1,6 @@
 import PptxGenJS from 'pptxgenjs';
 import { RETRY_DELAY_MS } from './constants';
+import { logger } from '@/lib/logger';
 
 interface PhotoSubmission {
   entry_number: number;
@@ -27,7 +28,7 @@ async function fetchImageAsBase64(url: string, retries = 2): Promise<string | nu
       if (i < retries) await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
     }
   }
-  console.error(`Failed to fetch image for PPTX after ${retries} retries:`, url, lastError);
+  logger.error('report.image_fetch_failed', { format: 'pptx', retries, error: lastError });
   return null;
 }
 
