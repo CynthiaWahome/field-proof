@@ -15,6 +15,7 @@ import { LocationFields } from '@/components/LocationFields';
 import { compressPhoto } from '@/lib/image-compression';
 import { reverseGeocode } from '@/hooks/use-reverse-geocode';
 import { logger } from '@/lib/logger';
+import { GPS_ACCURACY_WARN_M } from '@/lib/constants';
 
 const STEP_LABELS = ['Before Photo', 'After Photo', 'Shop Details', 'Dimensions', 'Review'];
 
@@ -63,6 +64,7 @@ const FieldWorkerSubmit = () => {
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [locationName, setLocationName] = useState<string | undefined>(undefined);
+  const [accuracy, setAccuracy] = useState<number | null>(null);
   const [gpsLoading, setGpsLoading] = useState(true);
 
   // Validation errors
@@ -76,9 +78,12 @@ const FieldWorkerSubmit = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
-          const { latitude, longitude } = pos.coords;
+          const { latitude, longitude, accuracy } = pos.coords;
           setLat(latitude);
           setLng(longitude);
+          // Previously discarded. Without it a 3 km "Approximate" reading and a
+          // 5 m one are indistinguishable once stored.
+          setAccuracy(accuracy);
           setGpsLoading(false);
           
           try {
@@ -212,6 +217,23 @@ const FieldWorkerSubmit = () => {
       return;
     }
 
+    // Checked here because here is where it can still be fixed: the worker is at
+    // the site and can step into the open. At sync time, hours later, the only
+    // options would be to accept a useless reading or destroy a real record.
+    //
+    // Deliberately not the safeguard -- see GPS_ACCURACY_WARN_M. The database
+    // flags what it receives regardless of what this code does.
+    if (lat === null || lng === null) {
+      toast.error('No location yet — wait for GPS to lock on, then submit');
+      return;
+    }
+
+    if (accuracy === null || accuracy > GPS_ACCURACY_WARN_M) {
+      const how = accuracy === null ? 'an unknown distance' : `${Math.round(accuracy)} m`;
+      toast.error(`Location is only accurate to ${how}. Step outside or wait a moment, then try again.`);
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -264,6 +286,7 @@ const FieldWorkerSubmit = () => {
         after_photo_client_hash: afterHash || undefined,
         latitude: lat,
         longitude: lng,
+        gps_accuracy_m: accuracy ?? undefined,
         location_name: locationName,
         captured_at: new Date().toISOString(),
         entry_number: nextEntryNumber,

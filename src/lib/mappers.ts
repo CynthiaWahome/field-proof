@@ -21,6 +21,10 @@ export function mapOfflineSubmissionToDB(item: OfflineSubmission, urls: { before
     photo_hash_mismatch: item.photo_hash_mismatch ?? false,
     latitude: item.latitude || null,
     longitude: item.longitude || null,
+    // `??` rather than `||`: an accuracy of 0 is a real reading, and `||` would
+    // discard it. server_received_at and location_imprecise are deliberately
+    // absent -- the database sets both and overwrites anything sent.
+    gps_accuracy_m: item.gps_accuracy_m ?? null,
     location_name: item.location_name || null,
     captured_at: item.captured_at || null,
     entry_number: item.entry_number || 1,
