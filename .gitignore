@@ -11,9 +11,7 @@ node_modules
 /dist
 /dist-ssr
 
-# Private working notes and roadmap documents, never committed.
-# Previously enforced only in .git/info/exclude, which is local to one clone and
-# does not travel with the repository.
+# Notes
 notes/
 
 # Logs
