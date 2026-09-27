@@ -115,6 +115,23 @@ describe('logger — redaction', () => {
     expect(entry.context.detail).toBe('took 1.25s, version 2.10.1, cost 1200.50');
   });
 
+  it('redacts personal identifiers passed by name', async () => {
+    logger.info('auth.sign_in_started', {
+      email: 'someone@example.com',
+      full_name: 'A Person',
+      phone: '+254700000000',
+      method: 'password',
+    });
+    await settle();
+
+    const [entry] = await getDiagnostics();
+    expect(entry.context.email).toBe('[redacted]');
+    expect(entry.context.full_name).toBe('[redacted]');
+    expect(entry.context.phone).toBe('[redacted]');
+    // What actually happened survives.
+    expect(entry.context.method).toBe('password');
+  });
+
   it('serialises an Error instead of flattening it to {}', async () => {
     logger.error('report.pdf_failed', { error: new TypeError('boom') });
     await settle();

@@ -108,6 +108,7 @@ const RoleRouter = () => {
     if (loading || verifying || roleLoading || emailJustVerified || !session) return;
 
     if (!isVerified) {
+      logger.info('auth.routed', { to: '/check-email', reason: 'unverified' });
       navigate("/check-email", { replace: true });
       return;
     }
@@ -119,8 +120,12 @@ const RoleRouter = () => {
       role === "manager" ||
       role === "auditor"
     ) {
+      logger.info('auth.routed', { to: '/dashboard', role });
       navigate("/dashboard", { replace: true });
     } else {
+      // Also the fallback when no role is assigned, per the architecture
+      // mandate -- so `role: 'none'` here is the case worth noticing.
+      logger.info('auth.routed', { to: '/field_worker', role: role ?? 'none' });
       navigate("/field_worker", { replace: true });
     }
   }, [loading, verifying, roleLoading, emailJustVerified, session, isVerified, role, navigate]);

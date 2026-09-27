@@ -89,6 +89,9 @@ const DENIED_KEYS = new Set([
   'access_token', 'refresh_token', 'token', 'id_token', 'jwt',
   'authorization', 'apikey', 'api_key', 'anon_key', 'service_role_key',
   'password', 'secret', 'signature', 'signed_url', 'signedurl',
+  // An address identifies a person. Diagnostics are read by people who need to
+  // know what happened, not to whom.
+  'email', 'user_email', 'full_name', 'fullname', 'phone', 'shop_phone',
   'blob', 'bytes', 'file', 'photo', 'before_photo_blob', 'after_photo_blob',
 ]);
 

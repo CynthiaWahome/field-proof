@@ -85,6 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadRole = (userId: string, mounted: { current: boolean }) => {
     setRoleLoading(true);
     void fetchRole(userId).then((userRole) => {
+      // The role decides which half of the app someone lands in, so a wrong
+      // landing page is usually a wrong role rather than a routing bug.
+      logger.info('auth.role_resolved', { role: userRole ?? 'none' });
       if (mounted.current) {
         setRole(userRole);
         setRoleLoading(false);
@@ -114,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // The non-existent email_verified property always returns undefined.
         const verified = !!session?.user?.email_confirmed_at;
         setIsVerified(verified);
+        logger.info('auth.session_restored', { hasSession: !!session, verified });
 
         setLoading(false);
 
@@ -145,7 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted.current) return;
 
       setSession(session);
@@ -153,6 +157,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const verified = !!session?.user?.email_confirmed_at;
       setIsVerified(verified);
+      // SIGNED_IN, SIGNED_OUT, TOKEN_REFRESHED and so on. Reading these in order
+      // is how a confusing session turns into a sequence.
+      logger.info('auth.state_changed', { event, hasSession: !!session, verified });
 
       setLoading(false);
 
@@ -174,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => {
+    logger.info('auth.sign_out_started');
     setSession(null);
     setUser(null);
     setRole(null);
