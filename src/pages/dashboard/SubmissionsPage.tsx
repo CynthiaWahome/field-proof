@@ -10,6 +10,7 @@ import ListPagination from '@/components/ListPagination';
 
 import { PAGE_SIZE } from '@/lib/constants';
 import { withResolvedPhotos } from '@/lib/photo-urls';
+import { FRAUD_TYPES } from '@/lib/constants';
 // ...
 // const PAGE_SIZE = 20; // Removed
 
@@ -52,10 +53,10 @@ const SubmissionsPage = () => {
       const { error } = await supabase.from('report_flags').insert({
         submission_id: submissionId,
         flagged_by: user.id,
-        // fraud_type is NOT NULL with no default, so omitting it failed every
-        // flag attempt. This is the manual, reviewer-initiated case; automated
-        // detectors should use their own value when they exist.
-        fraud_type: 'manual_review',
+        // The constant, not a literal. FraudAlertsPanel groups flags by exact
+        // match against these four values and drops groups with no items, so a
+        // fraud_type outside the vocabulary renders nowhere at all.
+        fraud_type: FRAUD_TYPES.MANUAL,
         reason: 'Flagged for review',
       });
       if (error) { toast.error(error.message); return; }
