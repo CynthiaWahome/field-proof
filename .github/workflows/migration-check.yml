@@ -122,9 +122,12 @@ jobs:
           \set ON_ERROR_STOP on
 
           -- A precise reading must not be flagged, and must carry a server stamp.
-          INSERT INTO public.submissions (id, field_worker_id, shop_name, gps_accuracy_m, status)
+          -- Coordinates are required for it to count as precise: accuracy without
+          -- a position places nobody anywhere, which the 'no coordinates' case
+          -- below asserts separately.
+          INSERT INTO public.submissions (id, field_worker_id, shop_name, gps_accuracy_m, latitude, longitude, status)
           VALUES ('33333333-3333-3333-3333-333333333333','11111111-1111-1111-1111-111111111111',
-                  'precise', 10, 'pending');
+                  'precise', 10, -1.28, 36.81, 'pending');
 
           -- A coarse reading must be flagged.
           INSERT INTO public.submissions (id, field_worker_id, shop_name, gps_accuracy_m, status)
@@ -138,9 +141,9 @@ jobs:
                   'absent', 'pending');
 
           -- A caller supplying its own receipt time must be overruled.
-          INSERT INTO public.submissions (id, field_worker_id, shop_name, gps_accuracy_m, server_received_at, status)
+          INSERT INTO public.submissions (id, field_worker_id, shop_name, gps_accuracy_m, latitude, longitude, server_received_at, status)
           VALUES ('66666666-6666-6666-6666-666666666666','11111111-1111-1111-1111-111111111111',
-                  'forged time', 5, '2000-01-01T00:00:00Z', 'pending');
+                  'forged time', 5, -1.28, 36.81, '2000-01-01T00:00:00Z', 'pending');
 
           -- A caller clearing the flag on a coarse reading must be overruled.
           INSERT INTO public.submissions (id, field_worker_id, shop_name, gps_accuracy_m, location_imprecise, status)
