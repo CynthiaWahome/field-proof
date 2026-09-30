@@ -87,6 +87,11 @@ const FieldWorkerProfile = () => {
       // Tell everything else that reads this profile. Updating local state here
       // left the header showing the previous photo until the user changed --
       // in practice, until sign-out and back in.
+      // Cancelled first. If the header's initial fetch is still in flight, the
+      // invalidation reuses it rather than starting a new one -- and that
+      // in-flight request was sent before this write, so its response would land
+      // afterwards and put the old profile back. Cancelling forces a fresh read.
+      await queryClient.cancelQueries({ queryKey: profileKey(user.id) });
       await queryClient.invalidateQueries({ queryKey: profileKey(user.id) });
 
       toast.success('Photo updated!');
@@ -121,6 +126,7 @@ const FieldWorkerProfile = () => {
       if (error) throw error;
 
       // The name drives the header's initials, so this changes shared state too.
+      await queryClient.cancelQueries({ queryKey: profileKey(user.id) });
       await queryClient.invalidateQueries({ queryKey: profileKey(user.id) });
 
       toast.success('Profile saved!');
