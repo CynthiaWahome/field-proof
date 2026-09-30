@@ -19,6 +19,42 @@ import { GPS_ACCURACY_WARN_M } from '@/lib/constants';
 
 const STEP_LABELS = ['Before Photo', 'After Photo', 'Shop Details', 'Dimensions', 'Review'];
 
+/**
+ * A persistent line, not a toast -- a toast is gone before anyone can act.
+ *
+ * Declared at module scope rather than inside FieldWorkerSubmit. A component
+ * defined in another component's body is a new type on every render, so React
+ * unmounts and remounts its subtree each time -- which throws away any state it
+ * holds and defeats the live region below, because a screen reader announces a
+ * change to a node that stays put, not one that is replaced.
+ *
+ * role="status" with aria-live="polite" so a worker using a screen reader hears
+ * "location ready", or the reason it is not, without navigating back to find the
+ * text. The container stays mounted and only its contents change.
+ */
+const LocationStatus = ({
+  blocker,
+  accuracy,
+}: {
+  blocker: string | null;
+  accuracy: number | null;
+}) => (
+  <p
+    role="status"
+    aria-live="polite"
+    className={
+      blocker
+        ? 'text-[11px] text-destructive border border-destructive/30 rounded-md px-2 py-1.5 flex items-start gap-1.5'
+        : 'text-[11px] text-muted-foreground flex items-center gap-1'
+    }
+  >
+    <MapPin className={blocker ? 'w-3 h-3 mt-0.5 shrink-0' : 'w-3 h-3'} />
+    <span>
+      {blocker ?? `Location ready${accuracy !== null ? ` · accurate to ${Math.round(accuracy)}m` : ''}`}
+    </span>
+  </p>
+);
+
 const FieldWorkerSubmit = () => {
   const { user } = useAuth();
   const { projectId } = useParams<{ projectId: string }>();
@@ -381,25 +417,6 @@ const FieldWorkerSubmit = () => {
     return null;
   };
 
-  /** A persistent line, not a toast. A toast is gone before anyone can act. */
-  const LocationStatus = () => {
-    const blocker = locationBlocker();
-    if (!blocker) {
-      return (
-        <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-          <MapPin className="w-3 h-3" />
-          Location ready{accuracy !== null && ` · accurate to ${Math.round(accuracy)}m`}
-        </p>
-      );
-    }
-    return (
-      <p className="text-[11px] text-destructive border border-destructive/30 rounded-md px-2 py-1.5 flex items-start gap-1.5">
-        <MapPin className="w-3 h-3 mt-0.5 shrink-0" />
-        <span>{blocker}</span>
-      </p>
-    );
-  };
-
   const GpsOverlay = () =>
     lat != null && lng != null ? (
       <div className="absolute bottom-2 left-2 bg-foreground/80 text-background text-[11px] font-mono px-2 py-1 rounded flex items-center gap-1">
@@ -510,10 +527,15 @@ const FieldWorkerSubmit = () => {
           <p className="text-xs text-[hsl(var(--success))] font-medium">↓ {beforeFeedback}</p>
         )}
         <GpsBadge />
-        <LocationStatus />
+        <LocationStatus blocker={locationBlocker()} accuracy={accuracy} />
         <NavButtons
           onNext={() => setStep(1)}
-          nextDisabled={!beforePhoto || lat === null || isCompressingBefore}
+          // Blocked on the same condition the banner reports. Keying only off
+          // `lat === null` let a worker continue past a 3 km reading while the
+          // banner said it was not good enough, and the refusal then arrived at
+          // submit -- after the work was done. Better to say so before they
+          // start; the watch is live, so stepping outside clears it.
+          nextDisabled={!beforePhoto || isCompressingBefore || locationBlocker() !== null}
           reason={
             !beforePhoto
               ? 'Take the before photo to continue.'
@@ -697,7 +719,7 @@ const FieldWorkerSubmit = () => {
         {/* Shown before the button, not after it is pressed. The submit guard
             refuses a poor reading, and finding that out at the last step -- work
             done, possibly off-site already -- is the wrong moment to learn it. */}
-        <LocationStatus />
+        <LocationStatus blocker={locationBlocker()} accuracy={accuracy} />
 
         <div className="flex gap-3 pt-2">
           <Button variant="outline" onClick={() => setStep(3)} className="flex-1 h-14 text-base">
