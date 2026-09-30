@@ -154,6 +154,28 @@ describe('logger — redaction', () => {
     expect(entry.sent).toBe(0);
   });
 
+  it('keeps quiet in the console outside development, but still records', async () => {
+    // Tests run with MODE=test, so the console threshold is the production one.
+    // The property that matters is that raising it costs nothing: the entry is
+    // still buffered, still flushable, and still in diagnostics().
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    logger.info('sync.started', { count: 1 });
+    logger.warn('nav.route_not_found', { path: '/x' });
+    await settle();
+
+    expect(info).not.toHaveBeenCalled();   // below the threshold
+    expect(warn).toHaveBeenCalled();       // at it
+
+    const events = (await getDiagnostics()).map((e) => e.event);
+    expect(events).toContain('sync.started');        // recorded regardless
+    expect(events).toContain('nav.route_not_found');
+
+    info.mockRestore();
+    warn.mockRestore();
+  });
+
   it('renders a pasteable trail', async () => {
     logger.warn('nav.route_not_found', { path: '/nope' });
     await settle();

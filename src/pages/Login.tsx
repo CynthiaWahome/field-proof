@@ -231,6 +231,7 @@ const Login = () => {
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
@@ -243,6 +244,10 @@ const Login = () => {
               <Input
                 id="password"
                 type="password"
+                // Chrome asks for this, and a password manager needs it to offer
+                // the right entry. The value differs by intent: proposing a new
+                // credential is not the same as recalling an existing one.
+                autoComplete={isSignUp ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
