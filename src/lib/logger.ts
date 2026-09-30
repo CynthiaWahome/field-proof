@@ -71,6 +71,22 @@ export function setLogUser(userId: string | null): void {
 
 const APP_MODE = import.meta.env.MODE ?? 'unknown';
 
+const LEVEL_ORDER: Record<LogLevel, number> = { debug: 10, info: 20, warn: 30, error: 40 };
+
+/**
+ * The lowest level that reaches the browser console.
+ *
+ * Development mirrors everything, which is the point of having it. Production
+ * keeps the console for things that want attention -- a visitor who opens
+ * DevTools should not find a running commentary of internal events, and it
+ * advertises the app's inner structure for no benefit.
+ *
+ * Nothing is lost by raising this. Every level still reaches the local buffer
+ * and the server, and `fieldproof.diagnostics()` reads the buffer rather than
+ * the console, so the full trace is available in production exactly as before.
+ */
+const CONSOLE_MIN_LEVEL: LogLevel = APP_MODE === 'development' ? 'debug' : 'warn';
+
 // ---------------------------------------------------------------------------
 // Redaction
 // ---------------------------------------------------------------------------
@@ -221,6 +237,8 @@ function withinRateLimit(): boolean {
 // ---------------------------------------------------------------------------
 
 function toConsole(entry: BufferedLogEntry): void {
+  if (LEVEL_ORDER[entry.level] < LEVEL_ORDER[CONSOLE_MIN_LEVEL]) return;
+
   const prefix = `[${entry.level}] ${entry.event}`;
   const payload = { session: entry.session_id.slice(0, 8), ...entry.context };
   if (entry.level === 'error') console.error(prefix, entry.message ?? '', payload);
