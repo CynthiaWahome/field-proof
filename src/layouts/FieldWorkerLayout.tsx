@@ -1,44 +1,25 @@
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { LogOut, ChevronLeft, UserCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import BottomNav from '@/components/BottomNav';
 
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/lib/auth';
-import { supabase } from '@/integrations/supabase/client';
-import { resolvePhotoUrl } from '@/lib/photo-urls';
+import { useProfile } from '@/hooks/use-profile';
 
 const FieldWorkerLayout = () => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [initials, setInitials] = useState('');
 
   const isHome = location.pathname === '/field_worker';
 
-  useEffect(() => {
-    if (!user) return;
-    const load = async () => {
-      const { data } = await supabase
-        .from('profiles')
-        .select('full_name, avatar_url')
-        .eq('user_id', user.id)
-        .single();
-
-      if (data) {
-        // Signed, not raw. The photos bucket went private in #58, so an unsigned
-        // path cannot load -- AvatarImage then failed quietly and fell through to
-        // the initials, which looks identical to having no photo set. The profile
-        // page resolves it the same way; this header was missed.
-        setAvatarUrl(await resolvePhotoUrl(data.avatar_url));
-        const names = (data.full_name || '').split(' ');
-        setInitials(names.map((n: string) => n[0]).join('').toUpperCase().slice(0, 2));
-      }
-    };
-    load();
-  }, [user]);
+  // Was its own fetch into its own state, re-running only when `user` changed --
+  // so a photo uploaded on the profile page did not appear here until sign-out
+  // and back in. Shares the query now, and the upload invalidates it.
+  const { profile } = useProfile();
+  const avatarUrl = profile?.avatarUrl ?? null;
+  const initials = profile?.initials ?? '';
 
   const handleLogout = async () => {
     await signOut();
