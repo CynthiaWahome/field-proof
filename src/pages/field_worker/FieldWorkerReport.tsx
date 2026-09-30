@@ -40,6 +40,7 @@ import { cn } from '@/lib/utils';
 import { withResolvedPhotos } from '@/lib/photo-urls';
 import { logger } from '@/lib/logger';
 import { withTimeout, DEFAULT_TIMEOUT_MS } from '@/lib/with-timeout';
+import { FIELD_WORKER_PROJECT_COLUMNS } from '@/hooks/use-field_worker-projects';
 
 interface Submission {
   id: string;
@@ -211,7 +212,7 @@ const FieldWorkerReport = () => {
     if (!user) return;
     Promise.all([
       supabase.from('profiles').select('full_name').eq('user_id', user.id).maybeSingle(),
-      supabase.from('field_worker_projects').select('*').eq('field_worker_id', user.id),
+      supabase.from('field_worker_projects').select(FIELD_WORKER_PROJECT_COLUMNS).eq('field_worker_id', user.id),
     ]).then(([profileRes, projectRes]) => {
       setFieldWorkerName(profileRes.data?.full_name || user.email || 'FieldWorker');
       const proj = (projectRes.data || []).find((p: any) => p.is_active === true) as any;

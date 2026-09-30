@@ -23,6 +23,7 @@ import { mapOfflineSubmissionToUI } from '@/lib/mappers';
 import { withResolvedPhotos } from '@/lib/photo-urls';
 import { logger } from '@/lib/logger';
 import { withTimeout, DEFAULT_TIMEOUT_MS } from '@/lib/with-timeout';
+import { FIELD_WORKER_PROJECT_COLUMNS } from '@/hooks/use-field_worker-projects';
 
 interface Submission {
   id: string;
@@ -129,7 +130,7 @@ const FieldWorkerProjectDetail = () => {
       // are different failures; handling one is not handling the other.
       const [projSettled, subsSettled, localSettled] = await Promise.allSettled([
         withTimeout(
-          supabase.from('field_worker_projects').select('*').eq('id', projectId).eq('field_worker_id', user.id).maybeSingle(),
+          supabase.from('field_worker_projects').select(FIELD_WORKER_PROJECT_COLUMNS).eq('id', projectId).eq('field_worker_id', user.id).maybeSingle(),
           DEFAULT_TIMEOUT_MS, 'project lookup',
         ),
         withTimeout(

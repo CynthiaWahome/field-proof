@@ -7,6 +7,7 @@ import { BrowserRouter } from 'react-router-dom';
 import Login from '@/pages/Login';
 import { supabase } from '@/integrations/supabase/client';
 import { AuthProvider } from '@/lib/auth';
+import { withQueryClient } from './test-providers';
 
 // Mock Supabase
 vi.mock('@/integrations/supabase/client', () => ({
@@ -43,11 +44,13 @@ describe('Login Component Migration', () => {
 
   it('calls supabase.auth.signInWithOAuth when Google button is clicked', async () => {
     render(
+      withQueryClient(
       <BrowserRouter>
         <AuthProvider>
           <Login />
         </AuthProvider>
       </BrowserRouter>
+      ),
     );
 
     const googleButton = screen.getByText(/Continue with Google/i);
@@ -65,11 +68,13 @@ describe('Login Component Migration', () => {
 
   it('calls supabase.auth.signInWithPassword when email form is submitted', async () => {
     render(
+      withQueryClient(
       <BrowserRouter>
         <AuthProvider>
           <Login />
         </AuthProvider>
       </BrowserRouter>
+      ),
     );
 
     const emailInput = screen.getAllByPlaceholderText(/you@example.com/i)[0];
