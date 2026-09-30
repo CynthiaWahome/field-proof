@@ -121,17 +121,25 @@ const FieldWorkerSubmit = () => {
     if (user && projectId) {
       supabase
         .from('field_worker_projects')
-        .select(`
-          id, name, county, subcounty, ward, site_name, supervisor_name, manager_name,
-          allocations(id)
-        `)
+        // `allocations(id)` used to be embedded here and PostgREST refused the
+        // whole query with a 400 every time -- 15 times in one 19-minute log
+        // window. There is no foreign key between these tables: allocations
+        // references projects and auth.users, never field_worker_projects. So it
+        // was never returning anything; it was only breaking the request that
+        // loads this screen's project.
+        .select('id, name, county, subcounty, ward, site_name, supervisor_name, manager_name')
         .eq('id', projectId)
         .eq('field_worker_id', user.id)
         .maybeSingle()
-        .then(({ data }) => {
-          if (data) {
-            setProject(data as any);
+        .then(({ data, error }) => {
+          // The error was previously discarded, which is why a guaranteed 400
+          // produced no symptom anyone could act on -- not even a log line.
+          if (error) {
+            logger.error('submit.project_load_failed', { error, projectId });
+            toast.error('Could not load this project. Check your connection and try again.');
+            return;
           }
+          if (data) setProject(data as any);
         });
     }
 

@@ -21,6 +21,7 @@ import { onSyncChange } from '@/lib/sync';
 import { toast } from 'sonner';
 import { mapOfflineSubmissionToUI } from '@/lib/mappers';
 import { withResolvedPhotos } from '@/lib/photo-urls';
+import { logger } from '@/lib/logger';
 
 interface Submission {
   id: string;
@@ -105,34 +106,66 @@ const FieldWorkerProjectDetail = () => {
 
   const loadData = useCallback(async () => {
     if (!user || !projectId) return;
+    // setLoading(false) moved into a finally. It used to sit on the last line, so
+    // anything that threw above it left this screen on its spinner for good.
+    try {
+      // allSettled, not all. With Promise.all a failing or hanging Supabase call
+      // takes the whole batch down and the local read is discarded with it -- so a
+      // submission captured offline, sitting safely in IndexedDB, became invisible
+      // in the app. On an offline-first product the local half is the half that
+      // must survive.
+      const [projSettled, subsSettled, localSettled] = await Promise.allSettled([
+        supabase.from('field_worker_projects').select('*').eq('id', projectId).eq('field_worker_id', user.id).maybeSingle(),
+        supabase.from('submissions').select('id, shop_name, sq_feet, entry_number, status, before_photo_url, after_photo_url, created_at, location_name')
+          .eq('field_worker_project_id', projectId).eq('field_worker_id', user.id).order('created_at', { ascending: false }),
+        db.submissions.where('field_worker_id').equals(user.id).toArray(),
+      ]);
 
-    const [projRes, subsRes, localRows] = await Promise.all([
-      supabase.from('field_worker_projects').select('*').eq('id', projectId).eq('field_worker_id', user.id).maybeSingle(),
-      supabase.from('submissions').select('id, shop_name, sq_feet, entry_number, status, before_photo_url, after_photo_url, created_at, location_name')
-        .eq('field_worker_project_id', projectId).eq('field_worker_id', user.id).order('created_at', { ascending: false }),
-      db.submissions.where('field_worker_id').equals(user.id).toArray(),
-    ]);
+      if (projSettled.status === 'rejected') {
+        logger.warn('project_detail.project_load_failed', { error: projSettled.reason });
+      } else if (projSettled.value.error) {
+        logger.warn('project_detail.project_load_failed', { error: projSettled.value.error });
+      } else if (projSettled.value.data) {
+        setProject(projSettled.value.data as any);
+      }
 
-    if (projRes.data) setProject(projRes.data as any);
+      if (subsSettled.status === 'rejected') {
+        logger.warn('project_detail.remote_submissions_unavailable', { error: subsSettled.reason });
+      } else if (subsSettled.value.error) {
+        logger.warn('project_detail.remote_submissions_unavailable', { error: subsSettled.value.error });
+      }
 
-    const localPending = localRows
-      .filter((r) => ['queued', 'syncing', 'failed'].includes(r.status) && r.field_worker_project_id === projectId)
-      .map((r) => ({
-        ...mapOfflineSubmissionToUI(r),
-        source: 'local' as const,
-        localId: r.id,
-      }));
+      if (localSettled.status === 'rejected') {
+        logger.error('project_detail.local_submissions_failed', { error: localSettled.reason });
+      }
 
-    const remoteRows = (subsRes.data || []).map((s: any) => ({ ...s, source: 'remote' as const }));
+      const localRows = localSettled.status === 'fulfilled' ? localSettled.value : [];
+      const localPending = localRows
+        .filter((r) => ['queued', 'syncing', 'failed'].includes(r.status) && r.field_worker_project_id === projectId)
+        .map((r) => ({
+          ...mapOfflineSubmissionToUI(r),
+          source: 'local' as const,
+          localId: r.id,
+        }));
 
-    // Safe to pass the merged list: the bucket is private so remote rows need
-    // signing, while localPending carries blob: previews that withResolvedPhotos
-    // deliberately passes through untouched.
-    const merged = await withResolvedPhotos(
-      [...localPending, ...remoteRows].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-    );
-    setAllSubmissions(merged);
-    setLoading(false);
+      const remoteData = subsSettled.status === 'fulfilled' ? subsSettled.value.data : null;
+      const remoteRows = (remoteData || []).map((s: any) => ({ ...s, source: 'remote' as const }));
+
+      const ordered = [...localPending, ...remoteRows]
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+      // Signing needs the network. If it cannot run, show the rows unsigned rather
+      // than nothing: a local row's blob: preview still renders, and a remote row
+      // without a signed URL is a missing thumbnail rather than a missing record.
+      try {
+        setAllSubmissions(await withResolvedPhotos(ordered));
+      } catch (err) {
+        logger.warn('project_detail.photo_signing_unavailable', { error: err });
+        setAllSubmissions(ordered);
+      }
+    } finally {
+      setLoading(false);
+    }
   }, [user, projectId]);
 
   const filteredSubmissions = useMemo(() => {
