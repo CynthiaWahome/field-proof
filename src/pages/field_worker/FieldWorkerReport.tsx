@@ -39,6 +39,7 @@ import {
 import { cn } from '@/lib/utils';
 import { withResolvedPhotos } from '@/lib/photo-urls';
 import { logger } from '@/lib/logger';
+import { withTimeout, DEFAULT_TIMEOUT_MS } from '@/lib/with-timeout';
 
 interface Submission {
   id: string;
@@ -248,11 +249,27 @@ const FieldWorkerReport = () => {
       remoteQuery = remoteQuery.eq('field_worker_project_id', activeProjectId);
     }
 
-    Promise.all([
-      remoteQuery,
+    // allSettled, not all: with Promise.all a remote failure discarded the local
+    // rows alongside it, so entries captured offline vanished from the report
+    // they were captured for -- and the screen blamed the load instead.
+    Promise.allSettled([
+      // Deadline as well as allSettled: allSettled survives a rejection but still
+      // waits for a request that never answers, which is how a stalled connection
+      // keeps a screen loading forever.
+      withTimeout(remoteQuery, DEFAULT_TIMEOUT_MS, 'report entries'),
       db.submissions.where('field_worker_id').equals(user.id).toArray(),
     ])
-      .then(async ([subsRes, localRows]) => {
+      .then(async ([subsSettled, localSettled]) => {
+        if (subsSettled.status === 'rejected') {
+          logger.warn('report.remote_entries_unavailable', { error: subsSettled.reason });
+        } else if (subsSettled.value.error) {
+          logger.warn('report.remote_entries_unavailable', { error: subsSettled.value.error });
+        }
+        if (localSettled.status === 'rejected') {
+          logger.error('report.local_entries_failed', { error: localSettled.reason });
+        }
+
+        const localRows = localSettled.status === 'fulfilled' ? localSettled.value : [];
         const localPending = localRows
           .filter((row) => ['queued', 'syncing', 'failed'].includes(row.status))
           .filter((row) => {
@@ -262,16 +279,25 @@ const FieldWorkerReport = () => {
           .filter((row) => !activeProjectId || row.field_worker_project_id === activeProjectId)
           .map((row) => mapOfflineSubmissionToUI(row) as Submission);
 
-        const remoteRows = (subsRes.data as Submission[]) || [];
+        const remoteRows = (subsSettled.status === 'fulfilled'
+          ? (subsSettled.value.data as Submission[])
+          : null) || [];
+
+        const ordered = [...remoteRows, ...localPending].sort(
+          (a, b) => (a.entry_number || 0) - (b.entry_number || 0)
+        );
+
         // Private bucket: remote rows need signed URLs before they render or
         // get embedded into PPTX/DOCX. localPending carries blob: previews,
         // which withResolvedPhotos passes through untouched.
-        const mergedRows = await withResolvedPhotos(
-          [...remoteRows, ...localPending].sort(
-            (a, b) => (a.entry_number || 0) - (b.entry_number || 0)
-          )
-        );
-        setSubmissions(mergedRows);
+        //
+        // Signing needs the network, so a failure here must not cost the list.
+        try {
+          setSubmissions(await withResolvedPhotos(ordered));
+        } catch (err) {
+          logger.warn('report.photo_signing_unavailable', { error: err });
+          setSubmissions(ordered);
+        }
       })
       .catch((err) => {
         logger.error('report.load_failed', { error: err });

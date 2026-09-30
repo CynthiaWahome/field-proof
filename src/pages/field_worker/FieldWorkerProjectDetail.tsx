@@ -21,6 +21,8 @@ import { onSyncChange } from '@/lib/sync';
 import { toast } from 'sonner';
 import { mapOfflineSubmissionToUI } from '@/lib/mappers';
 import { withResolvedPhotos } from '@/lib/photo-urls';
+import { logger } from '@/lib/logger';
+import { withTimeout, DEFAULT_TIMEOUT_MS } from '@/lib/with-timeout';
 
 interface Submission {
   id: string;
@@ -78,6 +80,12 @@ const FieldWorkerProjectDetail = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [project, setProject] = useState<ProjectInfo | null>(null);
+  /**
+   * The project could not be read -- not the same as there being no such project.
+   * Kept apart so a failed lookup still renders the submissions held on this
+   * device, which is the only reason to open this screen with no signal.
+   */
+  const [projectUnavailable, setProjectUnavailable] = useState(false);
   const [allSubmissions, setAllSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(true);
   
@@ -105,34 +113,84 @@ const FieldWorkerProjectDetail = () => {
 
   const loadData = useCallback(async () => {
     if (!user || !projectId) return;
+    // setLoading(false) moved into a finally. It used to sit on the last line, so
+    // anything that threw above it left this screen on its spinner for good.
+    try {
+      // allSettled, not all. With Promise.all a failing or hanging Supabase call
+      // takes the whole batch down and the local read is discarded with it -- so a
+      // submission captured offline, sitting safely in IndexedDB, became invisible
+      // in the app. On an offline-first product the local half is the half that
+      // must survive.
+      //
+      // Each remote call also gets a deadline. allSettled stops a rejection from
+      // taking the batch down, but it still waits for every promise -- so one
+      // request that never answers, which is what a stalled mobile connection
+      // produces, would hold this screen open indefinitely. Rejecting and hanging
+      // are different failures; handling one is not handling the other.
+      const [projSettled, subsSettled, localSettled] = await Promise.allSettled([
+        withTimeout(
+          supabase.from('field_worker_projects').select('*').eq('id', projectId).eq('field_worker_id', user.id).maybeSingle(),
+          DEFAULT_TIMEOUT_MS, 'project lookup',
+        ),
+        withTimeout(
+          supabase.from('submissions').select('id, shop_name, sq_feet, entry_number, status, before_photo_url, after_photo_url, created_at, location_name')
+            .eq('field_worker_project_id', projectId).eq('field_worker_id', user.id).order('created_at', { ascending: false }),
+          DEFAULT_TIMEOUT_MS, 'remote submissions',
+        ),
+        db.submissions.where('field_worker_id').equals(user.id).toArray(),
+      ]);
 
-    const [projRes, subsRes, localRows] = await Promise.all([
-      supabase.from('field_worker_projects').select('*').eq('id', projectId).eq('field_worker_id', user.id).maybeSingle(),
-      supabase.from('submissions').select('id, shop_name, sq_feet, entry_number, status, before_photo_url, after_photo_url, created_at, location_name')
-        .eq('field_worker_project_id', projectId).eq('field_worker_id', user.id).order('created_at', { ascending: false }),
-      db.submissions.where('field_worker_id').equals(user.id).toArray(),
-    ]);
+      // Three outcomes, and conflating them is what kept the queued rows hidden:
+      // the lookup failed, the lookup succeeded and found nothing, or it found a
+      // project. Only the middle one means "no such project".
+      if (projSettled.status === 'rejected') {
+        logger.warn('project_detail.project_load_failed', { error: projSettled.reason });
+        setProjectUnavailable(true);
+      } else if (projSettled.value.error) {
+        logger.warn('project_detail.project_load_failed', { error: projSettled.value.error });
+        setProjectUnavailable(true);
+      } else {
+        setProjectUnavailable(false);
+        if (projSettled.value.data) setProject(projSettled.value.data as any);
+      }
 
-    if (projRes.data) setProject(projRes.data as any);
+      if (subsSettled.status === 'rejected') {
+        logger.warn('project_detail.remote_submissions_unavailable', { error: subsSettled.reason });
+      } else if (subsSettled.value.error) {
+        logger.warn('project_detail.remote_submissions_unavailable', { error: subsSettled.value.error });
+      }
 
-    const localPending = localRows
-      .filter((r) => ['queued', 'syncing', 'failed'].includes(r.status) && r.field_worker_project_id === projectId)
-      .map((r) => ({
-        ...mapOfflineSubmissionToUI(r),
-        source: 'local' as const,
-        localId: r.id,
-      }));
+      if (localSettled.status === 'rejected') {
+        logger.error('project_detail.local_submissions_failed', { error: localSettled.reason });
+      }
 
-    const remoteRows = (subsRes.data || []).map((s: any) => ({ ...s, source: 'remote' as const }));
+      const localRows = localSettled.status === 'fulfilled' ? localSettled.value : [];
+      const localPending = localRows
+        .filter((r) => ['queued', 'syncing', 'failed'].includes(r.status) && r.field_worker_project_id === projectId)
+        .map((r) => ({
+          ...mapOfflineSubmissionToUI(r),
+          source: 'local' as const,
+          localId: r.id,
+        }));
 
-    // Safe to pass the merged list: the bucket is private so remote rows need
-    // signing, while localPending carries blob: previews that withResolvedPhotos
-    // deliberately passes through untouched.
-    const merged = await withResolvedPhotos(
-      [...localPending, ...remoteRows].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-    );
-    setAllSubmissions(merged);
-    setLoading(false);
+      const remoteData = subsSettled.status === 'fulfilled' ? subsSettled.value.data : null;
+      const remoteRows = (remoteData || []).map((s: any) => ({ ...s, source: 'remote' as const }));
+
+      const ordered = [...localPending, ...remoteRows]
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+      // Signing needs the network. If it cannot run, show the rows unsigned rather
+      // than nothing: a local row's blob: preview still renders, and a remote row
+      // without a signed URL is a missing thumbnail rather than a missing record.
+      try {
+        setAllSubmissions(await withResolvedPhotos(ordered));
+      } catch (err) {
+        logger.warn('project_detail.photo_signing_unavailable', { error: err });
+        setAllSubmissions(ordered);
+      }
+    } finally {
+      setLoading(false);
+    }
   }, [user, projectId]);
 
   const filteredSubmissions = useMemo(() => {
@@ -247,7 +305,11 @@ const FieldWorkerProjectDetail = () => {
     );
   }
 
-  if (!project) {
+  // Only a lookup that succeeded and returned nothing means the project is gone.
+  // A lookup that *failed* must still render, because the submissions waiting on
+  // this device are the whole reason someone opens this screen offline -- and
+  // hiding them behind "Project not found" was the bug, not the data loss.
+  if (!project && !projectUnavailable) {
     return (
       <div className="space-y-4">
         <p className="text-muted-foreground text-center py-8">Project not found</p>
@@ -257,6 +319,13 @@ const FieldWorkerProjectDetail = () => {
 
   return (
     <div className="space-y-4">
+
+      {projectUnavailable && (
+        <p className="text-[11px] text-muted-foreground border rounded-md px-3 py-2">
+          Project details could not be loaded. Entries saved on this device are shown below
+          and will sync when you are back online.
+        </p>
+      )}
 
       {/* Project info */}
       <Card>
@@ -308,26 +377,33 @@ const FieldWorkerProjectDetail = () => {
             <>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h1 className="text-xl font-bold">{project.name}</h1>
+                  <h1 className="text-xl font-bold">{project?.name ?? 'Project'}</h1>
                   <div className="flex flex-wrap gap-1 mt-1">
-                    <Badge variant="outline" className="text-[10px]">{project.county}</Badge>
-                    {project.subcounty && <Badge variant="outline" className="text-[10px]">{project.subcounty}</Badge>}
-                    {project.ward && <Badge variant="outline" className="text-[10px]">{project.ward}</Badge>}
-                    {project.site_name && <Badge variant="outline" className="text-[10px]">{project.site_name}</Badge>}
+                    {project?.county && <Badge variant="outline" className="text-[10px]">{project.county}</Badge>}
+                    {project?.subcounty && <Badge variant="outline" className="text-[10px]">{project?.subcounty}</Badge>}
+                    {project?.ward && <Badge variant="outline" className="text-[10px]">{project?.ward}</Badge>}
+                    {project?.site_name && <Badge variant="outline" className="text-[10px]">{project?.site_name}</Badge>}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={startEditing}>
                     <Pencil className="w-4 h-4" />
                   </Button>
-                  <Badge variant={project.is_active ? 'default' : 'secondary'} className="text-[10px]">
-                    {project.is_active ? 'Active' : 'Closed'}
-                  </Badge>
+                  {/* Only when the status is actually known. With project null --
+                      which is now a state this screen renders in -- `project?.is_active`
+                      is undefined, and the badge would have declared an active
+                      project "Closed". Saying nothing beats saying something wrong
+                      about a record someone is relying on. */}
+                  {project && (
+                    <Badge variant={project.is_active ? 'default' : 'secondary'} className="text-[10px]">
+                      {project.is_active ? 'Active' : 'Closed'}
+                    </Badge>
+                  )}
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5 mt-2">
-                {project.supervisor_name && <Badge variant="secondary" className="text-[10px]">Supervisor: {project.supervisor_name}</Badge>}
-                {project.manager_name && <Badge variant="secondary" className="text-[10px]">Manager: {project.manager_name}</Badge>}
+                {project?.supervisor_name && <Badge variant="secondary" className="text-[10px]">Supervisor: {project?.supervisor_name}</Badge>}
+                {project?.manager_name && <Badge variant="secondary" className="text-[10px]">Manager: {project?.manager_name}</Badge>}
               </div>
             </>
           )}

@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AUTH_DELAY_MS } from './constants';
 import { startAutoSync } from './sync';
 import { logger } from '@/lib/logger';
+import { withTimeout } from '@/lib/with-timeout';
 
 export type AppRole =
   | "field_worker"
@@ -43,6 +44,12 @@ const AuthContext = createContext<AuthContextType>({
 
 export const useAuth = () => useContext(AuthContext);
 
+/**
+ * How long to wait for a role before giving up and rendering the app without
+ * one. Offline this is the difference between a decision and a hang.
+ */
+const ROLE_QUERY_TIMEOUT_MS = 8000;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -53,10 +60,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const fetchRole = async (userId: string): Promise<AppRole | null> => {
     try {
-      const { data, error } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", userId);
+      // With no network this query neither resolves nor fails quickly, and the
+      // caller's loading flag was gated on it -- which is how the app came to sit
+      // on its logo spinner indefinitely offline. sync.ts has always wrapped
+      // uploads in a deadline; the auth queries never got one.
+      const { data, error } = await withTimeout(
+        supabase.from("user_roles").select("role").eq("user_id", userId),
+        ROLE_QUERY_TIMEOUT_MS,
+        'role lookup',
+      );
       if (error) {
         logger.error('auth.fetch_role_failed', { error });
         return null;
@@ -84,15 +96,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    */
   const loadRole = (userId: string, mounted: { current: boolean }) => {
     setRoleLoading(true);
-    void fetchRole(userId).then((userRole) => {
-      // The role decides which half of the app someone lands in, so a wrong
-      // landing page is usually a wrong role rather than a routing bug.
-      logger.info('auth.role_resolved', { role: userRole ?? 'none' });
-      if (mounted.current) {
-        setRole(userRole);
-        setRoleLoading(false);
-      }
-    });
+    void fetchRole(userId)
+      .then((userRole) => {
+        // The role decides which half of the app someone lands in, so a wrong
+        // landing page is usually a wrong role rather than a routing bug.
+        logger.info('auth.role_resolved', { role: userRole ?? 'none' });
+        if (mounted.current) setRole(userRole);
+      })
+      .finally(() => {
+        // Always clears, whatever happened. The mount-time safety net fires once
+        // and was already spent by the time onAuthStateChange started a second
+        // lookup, so a hung query left this flag true and the spinner forever.
+        if (mounted.current) setRoleLoading(false);
+      });
   };
 
   useEffect(() => {
