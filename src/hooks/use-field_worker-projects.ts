@@ -156,6 +156,13 @@ export function useFieldWorkerProjects() {
     try {
       const { error } = await supabase.rpc('delete_project_with_submissions' as any, { _project_id: projectId } as any);
       if (error) throw error;
+
+      // The deleted project may have been the active one, which would leave
+      // BottomNav linking to it and ActiveProjectGuard admitting its children.
+      if (user) {
+        await queryClient.invalidateQueries({ queryKey: activeProjectKey(user.id) });
+      }
+
       toast.success('Project and linked submissions deleted');
       loadProjects();
       return true;
@@ -186,8 +193,6 @@ export function useFieldWorkerProjects() {
         });
         if (error) throw error;
 
-        await queryClient.invalidateQueries({ queryKey: activeProjectKey(user.id) });
-
         if (currentlyActive) {
           toast.success(`"${currentlyActive.name}" paused. "${project.name}" is now active.`);
         } else {
@@ -202,6 +207,13 @@ export function useFieldWorkerProjects() {
         if (error) throw error;
         toast.success(`"${project.name}" paused.`);
       }
+
+      // Outside the branches, because pausing changes the active project just as
+      // much as activating one does. While this polled every three seconds the
+      // omission was invisible -- the timer corrected it within moments. Removing
+      // the poll is what makes a missing invalidation permanent, so every path
+      // that changes this value now has to say so.
+      await queryClient.invalidateQueries({ queryKey: activeProjectKey(user.id) });
 
       await loadProjects();
     } catch (err: any) {
