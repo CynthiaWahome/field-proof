@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import Login from "@/pages/Login";
+import { withQueryClient } from './test-providers';
 
 // ---------------------------------------------------------------------------
 // Supabase mock — hoisted so the factory can reference the control handles
@@ -106,9 +107,11 @@ function AuthInspector() {
 
 function renderWithAuth() {
   return render(
-    <AuthProvider>
-      <AuthInspector />
-    </AuthProvider>,
+    withQueryClient(
+      <AuthProvider>
+        <AuthInspector />
+      </AuthProvider>,
+    ),
   );
 }
 
@@ -482,6 +485,7 @@ describe("Sign-up flow — redirects to /check-email after signUp()", () => {
     mockSignUp.mockResolvedValueOnce({ data: { user: null }, error: null });
 
     render(
+      withQueryClient(
       <MemoryRouter initialEntries={["/login"]}>
         <Routes>
           <Route
@@ -498,6 +502,7 @@ describe("Sign-up flow — redirects to /check-email after signUp()", () => {
           />
         </Routes>
       </MemoryRouter>,
+      ),
     );
 
     // Switch to sign-up mode

@@ -11,6 +11,7 @@ import { AUTH_DELAY_MS } from './constants';
 import { startAutoSync } from './sync';
 import { logger } from '@/lib/logger';
 import { withTimeout } from '@/lib/with-timeout';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 export type AppRole =
   | "field_worker"
@@ -53,10 +54,9 @@ const ROLE_QUERY_TIMEOUT_MS = 8000;
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [role, setRole] = useState<AppRole | null>(null);
   const [loading, setLoading] = useState(true);
-  const [roleLoading, setRoleLoading] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
+  const queryClient = useQueryClient();
 
   const fetchRole = async (userId: string): Promise<AppRole | null> => {
     try {
@@ -70,8 +70,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         'role lookup',
       );
       if (error) {
+        // Thrown, not swallowed. react-query can then retry a transient failure,
+        // and a genuine one surfaces as an error rather than masquerading as
+        // "this person has no role" -- which are different facts with different
+        // consequences for what someone is allowed to see.
         logger.error('auth.fetch_role_failed', { error });
-        return null;
+        throw error;
       }
       if (!data || data.length === 0) return null;
       const priority: AppRole[] = [
@@ -85,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return priority.find((r) => roles.includes(r)) || roles[0];
     } catch (err) {
       logger.error('auth.fetch_role_threw', { error: err });
-      return null;
+      throw err;
     }
   };
 
@@ -94,22 +98,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * consumers never see a momentary role=null flash between verification and
    * the query returning.
    */
-  const loadRole = (userId: string, mounted: { current: boolean }) => {
-    setRoleLoading(true);
-    void fetchRole(userId)
-      .then((userRole) => {
-        // The role decides which half of the app someone lands in, so a wrong
-        // landing page is usually a wrong role rather than a routing bug.
-        logger.info('auth.role_resolved', { role: userRole ?? 'none' });
-        if (mounted.current) setRole(userRole);
-      })
-      .finally(() => {
-        // Always clears, whatever happened. The mount-time safety net fires once
-        // and was already spent by the time onAuthStateChange started a second
-        // lookup, so a hung query left this flag true and the spinner forever.
-        if (mounted.current) setRoleLoading(false);
-      });
-  };
+  /**
+   * The role, as a keyed query rather than three imperative fetches.
+   *
+   * It used to be loaded by calling loadRole from initAuth and again from
+   * onAuthStateChange, which fires both INITIAL_SESSION and SIGNED_IN -- three
+   * lookups of the same value on every page load, visible as three identical
+   * auth.role_resolved lines one millisecond apart. It also refetched on every
+   * TOKEN_REFRESHED, for a value that cannot have changed.
+   *
+   * Keyed on the user id, so it runs once per user and not once per event. A
+   * token refresh leaves the key untouched and therefore refetches nothing.
+   *
+   * It also removes a latent correctness problem: two fetches in flight had no
+   * ordering guarantee, so an older response could resolve last and leave a
+   * stale role in state. Not observed -- all three agreed, because nothing
+   * changed between them -- but it was only ever luck.
+   */
+  const roleQuery = useQuery({
+    queryKey: ['user-role', user?.id],
+    enabled: !!user && isVerified,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const resolved = await fetchRole(user!.id);
+      // The role decides which half of the app someone lands in, so a wrong
+      // landing page is usually a wrong role rather than a routing bug.
+      logger.info('auth.role_resolved', { role: resolved ?? 'none' });
+      return resolved;
+    },
+  });
+
+  const role = roleQuery.data ?? null;
+
+  // Precise on purpose: a disabled query reports itself as pending in v5, so
+  // `isPending` alone would leave a signed-out visitor looking like one whose
+  // role is still loading.
+  const roleLoading = !!user && isVerified && roleQuery.isPending;
 
   useEffect(() => {
     // Use an object ref so the cleanup closure can flip it without re-renders.
@@ -137,28 +161,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         setLoading(false);
 
-        if (session?.user && verified) {
-          loadRole(session.user.id, mounted);
-          startAutoSync();
-        } else {
-          setRole(null);
-          setRoleLoading(false);
-        }
+        // The role query keys off user and isVerified, so it starts itself and
+        // runs once -- there is nothing to trigger here.
+        if (session?.user && verified) startAutoSync();
       } catch (err) {
         logger.error('auth.init_threw', { error: err });
-        if (mounted.current) {
-          setLoading(false);
-          setRoleLoading(false);
-        }
+        if (mounted.current) setLoading(false);
       }
     };
 
     // Safety net: never block the UI indefinitely if getSession hangs.
+    // Safety net for getSession only. roleLoading is derived from the query now,
+    // so it no longer needs rescuing by a timer -- which is what made the old
+    // one-shot version unable to cover a lookup started later.
     const timeout = setTimeout(() => {
-      if (mounted.current) {
-        setLoading(false);
-        setRoleLoading(false);
-      }
+      if (mounted.current) setLoading(false);
     }, 5000);
 
     initAuth();
@@ -179,13 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setLoading(false);
 
-      if (session?.user && verified) {
-        loadRole(session.user.id, mounted);
-        startAutoSync();
-      } else {
-        setRole(null);
-        setRoleLoading(false);
-      }
+      if (session?.user && verified) startAutoSync();
     });
 
     return () => {
@@ -200,9 +211,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     logger.info('auth.sign_out_started');
     setSession(null);
     setUser(null);
-    setRole(null);
-    setRoleLoading(false);
     setIsVerified(false);
+    // Clearing the user disables the role query and drops its cached value with
+    // the key, so there is no stale role left behind for the next person to
+    // sign in on this device.
+    queryClient.removeQueries({ queryKey: ['user-role'] });
 
     try {
       await Promise.race([

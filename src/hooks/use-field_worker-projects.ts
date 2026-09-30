@@ -31,6 +31,20 @@ export interface FieldWorkerProject {
   submission_count: number | null;
 }
 
+/**
+ * The columns a screen actually needs from field_worker_projects.
+ *
+ * Named rather than `select('*')`. In a production log window this query was 109
+ * of 119 project requests, and every one of them carried every column across a
+ * field worker's mobile connection whether the screen rendered it or not.
+ *
+ * Naming them also makes the dependency legible: adding a wide column later
+ * cannot silently make these screens heavier, and anyone changing the schema can
+ * see what breaks. Shared by the three callers so they cannot drift apart.
+ */
+export const FIELD_WORKER_PROJECT_COLUMNS =
+  'id, field_worker_id, name, county, subcounty, ward, site_name, supervisor_name, manager_name, rate_per_sqft, is_active, created_at';
+
 export const emptyForm = {
   name: '',
   county: '',
@@ -58,7 +72,7 @@ export function useFieldWorkerProjects() {
     if (!user) return;
     const { data } = await supabase
       .from('field_worker_projects')
-      .select('*')
+      .select(FIELD_WORKER_PROJECT_COLUMNS)
       .eq('field_worker_id', user.id)
       .order('created_at', { ascending: false });
 
