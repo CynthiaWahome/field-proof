@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { PHOTO_STORAGE_BUCKET, SIGNED_URL_TTL_SECONDS } from './constants';
 import { logger } from '@/lib/logger';
+import { withTimeoutOr, DEFAULT_TIMEOUT_MS } from '@/lib/with-timeout';
 
 /**
  * Resolving storage objects to viewable URLs.
@@ -109,9 +110,23 @@ export async function resolvePhotoUrls(
 
   if (needsSigning.length === 0) return resolved;
 
-  const { data, error } = await supabase.storage
-    .from(PHOTO_STORAGE_BUCKET)
-    .createSignedUrls(needsSigning, SIGNED_URL_TTL_SECONDS);
+  // Bounded. createSignedUrls sets no deadline of its own, and callers await this
+  // before publishing any rows -- so a single request that never answers would
+  // hold back records that had already been read successfully. Returning what is
+  // resolved so far degrades to a missing thumbnail rather than a blank screen.
+  const signed = await withTimeoutOr(
+    supabase.storage.from(PHOTO_STORAGE_BUCKET).createSignedUrls(needsSigning, SIGNED_URL_TTL_SECONDS),
+    null,
+    DEFAULT_TIMEOUT_MS,
+    'photo signing',
+  );
+
+  if (signed.failed) {
+    logger.warn('photos.sign_urls_unavailable', { error: signed.error });
+    return resolved;
+  }
+
+  const { data, error } = signed.value ?? { data: null, error: null };
 
   if (error) {
     logger.error('photos.sign_urls_failed', { error });

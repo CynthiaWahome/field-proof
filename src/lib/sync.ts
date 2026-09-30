@@ -4,22 +4,13 @@ import { compressPhoto } from './image-compression';
 import { mapOfflineSubmissionToDB } from './mappers';
 import { SYNC_TIMEOUT_MS, SYNC_INTERVAL_MS, INITIAL_SYNC_DELAY_MS, COMPRESSION_SKIP_THRESHOLD } from './constants';
 import { logger } from '@/lib/logger';
+import { withTimeout as sharedWithTimeout } from '@/lib/with-timeout';
 
-const withTimeout = async <T>(promiseLike: PromiseLike<T>, timeoutMs = SYNC_TIMEOUT_MS): Promise<T> => {
-  let timeoutId: number | undefined;
-
-  const timeoutPromise = new Promise<never>((_, reject) => {
-    timeoutId = window.setTimeout(() => {
-      reject(new Error('Sync timed out. Please retry.'));
-    }, timeoutMs);
-  });
-
-  try {
-    return await Promise.race([Promise.resolve(promiseLike), timeoutPromise]);
-  } finally {
-    if (timeoutId) window.clearTimeout(timeoutId);
-  }
-};
+// Was defined here, privately. Moved to lib/with-timeout so every screen that
+// waits on the network can share one deadline primitive instead of this being
+// the only bounded path in the app.
+const withTimeout = <T>(promiseLike: PromiseLike<T>, timeoutMs = SYNC_TIMEOUT_MS): Promise<T> =>
+  sharedWithTimeout(promiseLike, timeoutMs, 'Sync');
 
 // ---- SHA-256 hashing ----
 export async function hashBlob(blob: Blob): Promise<string> {

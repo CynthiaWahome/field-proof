@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AUTH_DELAY_MS } from './constants';
 import { startAutoSync } from './sync';
 import { logger } from '@/lib/logger';
+import { withTimeout } from '@/lib/with-timeout';
 
 export type AppRole =
   | "field_worker"
@@ -63,15 +64,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // caller's loading flag was gated on it -- which is how the app came to sit
       // on its logo spinner indefinitely offline. sync.ts has always wrapped
       // uploads in a deadline; the auth queries never got one.
-      const { data, error } = await Promise.race([
+      const { data, error } = await withTimeout(
         supabase.from("user_roles").select("role").eq("user_id", userId),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new Error(`role lookup exceeded ${ROLE_QUERY_TIMEOUT_MS}ms`)),
-            ROLE_QUERY_TIMEOUT_MS,
-          ),
-        ),
-      ]);
+        ROLE_QUERY_TIMEOUT_MS,
+        'role lookup',
+      );
       if (error) {
         logger.error('auth.fetch_role_failed', { error });
         return null;

@@ -39,6 +39,7 @@ import {
 import { cn } from '@/lib/utils';
 import { withResolvedPhotos } from '@/lib/photo-urls';
 import { logger } from '@/lib/logger';
+import { withTimeout, DEFAULT_TIMEOUT_MS } from '@/lib/with-timeout';
 
 interface Submission {
   id: string;
@@ -252,7 +253,10 @@ const FieldWorkerReport = () => {
     // rows alongside it, so entries captured offline vanished from the report
     // they were captured for -- and the screen blamed the load instead.
     Promise.allSettled([
-      remoteQuery,
+      // Deadline as well as allSettled: allSettled survives a rejection but still
+      // waits for a request that never answers, which is how a stalled connection
+      // keeps a screen loading forever.
+      withTimeout(remoteQuery, DEFAULT_TIMEOUT_MS, 'report entries'),
       db.submissions.where('field_worker_id').equals(user.id).toArray(),
     ])
       .then(async ([subsSettled, localSettled]) => {
