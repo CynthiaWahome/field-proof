@@ -32,6 +32,8 @@ describe('mapOfflineSubmissionToDB', () => {
     'captured_at', 'submitted_at', 'entry_number', 'status', 'created_at',
     'before_photo_client_hash', 'after_photo_client_hash',
     'photo_hash_mismatch',
+    // 20240325000011. The latter two are set by the database, never sent.
+    'gps_accuracy_m', 'server_received_at', 'location_imprecise',
   ]);
 
   // The regression guard for the bug that made every offline sync fail. The
@@ -39,6 +41,25 @@ describe('mapOfflineSubmissionToDB', () => {
   // rejects the whole insert with PGRST204 rather than ignoring the extra key.
   // Nothing caught it because SyncEngine.test.ts mocks supabase.from()
   // entirely, so no test ever compared the payload to the real schema.
+  it('sends the device accuracy, including a reading of zero', () => {
+    expect(mapOfflineSubmissionToDB({ ...baseItem, gps_accuracy_m: 12.5 }, {}).gps_accuracy_m).toBe(12.5);
+    // `||` would have discarded this; 0 m is a real reading, not a missing one.
+    expect(mapOfflineSubmissionToDB({ ...baseItem, gps_accuracy_m: 0 }, {}).gps_accuracy_m).toBe(0);
+    // Absent stays absent rather than becoming a number.
+    expect(mapOfflineSubmissionToDB(baseItem, {}).gps_accuracy_m).toBeNull();
+  });
+
+  // The database owns these two: a BEFORE INSERT trigger assigns both and
+  // overwrites whatever arrives. Sending them would imply the client has a say.
+  it('never sends server_received_at or location_imprecise', () => {
+    const result = mapOfflineSubmissionToDB(
+      { ...baseItem, gps_accuracy_m: 3000 } as never,
+      {},
+    ) as Record<string, unknown>;
+    expect('server_received_at' in result).toBe(false);
+    expect('location_imprecise' in result).toBe(false);
+  });
+
   it('emits no column that submissions does not have', () => {
     const result = mapOfflineSubmissionToDB(
       { ...baseItem, allocation_id: 'alloc-1', field_worker_project_id: 'proj-1' },

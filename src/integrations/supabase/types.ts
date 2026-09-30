@@ -444,13 +444,16 @@ export type Database = {
           entry_number: number | null
           field_worker_id: string
           field_worker_project_id: string | null
+          gps_accuracy_m: number | null
           height_ft: number | null
           id: string
           latitude: number | null
           length_ft: number | null
+          location_imprecise: boolean | null
           location_name: string | null
           longitude: number | null
           photo_hash_mismatch: boolean
+          server_received_at: string | null
           shop_name: string | null
           shop_phone: string | null
           sq_feet: number | null
@@ -470,13 +473,16 @@ export type Database = {
           entry_number?: number | null
           field_worker_id: string
           field_worker_project_id?: string | null
+          gps_accuracy_m?: number | null
           height_ft?: number | null
           id?: string
           latitude?: number | null
           length_ft?: number | null
+          location_imprecise?: boolean | null
           location_name?: string | null
           longitude?: number | null
           photo_hash_mismatch?: boolean
+          server_received_at?: string | null
           shop_name?: string | null
           shop_phone?: string | null
           sq_feet?: number | null
@@ -496,13 +502,16 @@ export type Database = {
           entry_number?: number | null
           field_worker_id?: string
           field_worker_project_id?: string | null
+          gps_accuracy_m?: number | null
           height_ft?: number | null
           id?: string
           latitude?: number | null
           length_ft?: number | null
+          location_imprecise?: boolean | null
           location_name?: string | null
           longitude?: number | null
           photo_hash_mismatch?: boolean
+          server_received_at?: string | null
           shop_name?: string | null
           shop_phone?: string | null
           sq_feet?: number | null

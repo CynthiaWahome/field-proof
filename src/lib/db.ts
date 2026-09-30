@@ -26,6 +26,11 @@ export interface OfflineSubmission {
   photo_hash_mismatch?: boolean;
   latitude: number | null;
   longitude: number | null;
+  /**
+   * Radius of 68% confidence in metres, from pos.coords.accuracy. A claim, like
+   * captured_at -- the server records it and judges it, but cannot verify it.
+   */
+  gps_accuracy_m?: number;
   location_name?: string;
   captured_at: string;
   entry_number: number;

@@ -50,6 +50,20 @@ export const APPROVAL_STATUS = {
   LOCKED: 'locked',
 } as const;
 
+/**
+ * Accuracy, in metres, below which the app refuses to submit.
+ *
+ * This is a courtesy, not a control. It exists so a worker still standing at the
+ * site is told to step outside rather than discovering hours later that their
+ * reading proves nothing. It is shipped in the bundle and therefore readable by
+ * anyone being measured against it.
+ *
+ * The authoritative threshold lives in the database, in
+ * 20240325000011_location_trust_anchors.sql, where it cannot be read. Do not
+ * treat this constant as the safeguard.
+ */
+export const GPS_ACCURACY_WARN_M = 100;
+
 export const FRAUD_TYPES = {
   DUPLICATE_IMAGE: 'duplicate_image',
   GPS_MISMATCH: 'gps_mismatch',

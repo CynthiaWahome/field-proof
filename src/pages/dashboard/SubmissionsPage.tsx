@@ -120,7 +120,7 @@ const SubmissionsPage = () => {
                     )}
                   </div>
                 </div>
-                {s.latitude && s.longitude && (
+                {s.latitude != null && s.longitude != null && (
                   <div className="flex items-center gap-1 text-xs text-muted-foreground mt-2">
                     <MapPin className="w-3 h-3" /> {s.latitude.toFixed(4)}, {s.longitude.toFixed(4)}
                   </div>

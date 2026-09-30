@@ -263,9 +263,27 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
                                 <div className="bg-background rounded-lg aspect-[4/3] flex items-center justify-center text-xs text-muted-foreground">No photo</div>
                               )}
                             </div>
-                            {s.latitude && s.longitude && (
+                            {/* `!= null` rather than a truthiness check: latitude 0 is
+                                the equator, which runs through Kenya, and `&&` would
+                                hide a perfectly valid reading taken on it. */}
+                            {s.latitude != null && s.longitude != null && (
                               <p className="text-[10px] text-muted-foreground font-mono">
                                 📍 {s.latitude.toFixed(5)}, {s.longitude.toFixed(5)}
+                                {s.gps_accuracy_m != null && ` · ±${Math.round(s.gps_accuracy_m)}m`}
+                              </p>
+                            )}
+                            {/* Set by the database, never by the device. See
+                                20240325000011_location_trust_anchors.sql. */}
+                            {s.location_imprecise === true && (
+                              <p className="text-[10px] text-destructive font-medium">
+                                ⚠ Location too imprecise to place this worker at the site
+                                {s.gps_accuracy_m == null && ' — the device sent no accuracy'}
+                              </p>
+                            )}
+                            {s.server_received_at && s.captured_at && (
+                              <p className="text-[10px] text-muted-foreground">
+                                Device time {new Date(s.captured_at).toLocaleString()} · received{' '}
+                                {new Date(s.server_received_at).toLocaleString()}
                               </p>
                             )}
                           </div>
