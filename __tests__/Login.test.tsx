@@ -13,9 +13,20 @@ import { withQueryClient } from './test-providers';
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     auth: {
-      signInWithOAuth: vi.fn(),
-      signInWithPassword: vi.fn(),
-      signUp: vi.fn(),
+      // Supabase-shaped responses, not bare vi.fn(). Returning undefined made
+      // Login's `const { error } = await ...` throw, so these tests exercised the
+      // catch branch while asserting only that the method was called -- they
+      // passed for the wrong reason, and would have gone on passing if the
+      // success path broke entirely.
+      signInWithOAuth: vi.fn(() =>
+        Promise.resolve({ data: { provider: 'google', url: null }, error: null }),
+      ),
+      signInWithPassword: vi.fn(() =>
+        Promise.resolve({ data: { user: null, session: null }, error: null }),
+      ),
+      signUp: vi.fn(() =>
+        Promise.resolve({ data: { user: null, session: null }, error: null }),
+      ),
       getSession: vi.fn(() => Promise.resolve({ data: { session: null }, error: null })),
       onAuthStateChange: vi.fn(() => ({
         data: { subscription: { unsubscribe: vi.fn() } },

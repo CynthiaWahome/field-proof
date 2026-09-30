@@ -112,15 +112,25 @@ jobs:
       - name: Test
         run: npm test
 
-      # No environment is supplied, deliberately.
+      # No credentials are supplied, deliberately -- but the reasoning has
+      # changed, so it is worth restating.
       #
-      # This is a verification build -- the artifact is discarded, and Vercel
-      # produces the real one with real values. Vite only bundles client.ts
-      # here, it never executes it, so missing VITE_* vars cannot fail the
-      # build. Supplying invented placeholder credentials would imply they
-      # matter when nothing consumes them.
+      # This is a verification build: the artifact is discarded and Vercel
+      # produces the real one. It used to be true that missing VITE_* vars simply
+      # could not fail the build. vite.config.ts now refuses an unconfigured
+      # production build, because Vite inlines a missing value as undefined and
+      # would otherwise hand you a deployable bundle that cannot reach Supabase.
       #
-      # If a representative build is ever needed (e.g. bundle-size checks
-      # against real config), use repository secrets rather than fake values.
+      # So this build says what it is rather than pretending to be configured.
+      # Invented placeholder credentials would satisfy the check by lying to it,
+      # and would make a broken bundle look exactly like a working one -- which is
+      # the failure the check exists to catch.
+      #
+      # If a representative build is ever needed (bundle-size checks against real
+      # config, say), set the two public client values as repository Variables
+      # and pass them here instead. They ship to every visitor, so they are not
+      # secrets -- and Variables, unlike secrets, are available to fork PRs.
       - name: Build
+        env:
+          ALLOW_UNCONFIGURED_BUILD: "true"
         run: npm run build
