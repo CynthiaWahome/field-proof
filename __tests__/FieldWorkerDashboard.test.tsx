@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import FieldWorkerDashboard from '@/pages/field_worker/FieldWorkerDashboard';
 import { supabase } from '@/integrations/supabase/client';
+import { withQueryClient } from './test-providers';
 
 // Mock supabase
 vi.mock('@/integrations/supabase/client', () => ({
@@ -73,9 +74,11 @@ describe('FieldWorkerDashboard', () => {
     });
 
     render(
-      <MemoryRouter>
-        <FieldWorkerDashboard />
-      </MemoryRouter>
+      withQueryClient(
+        <MemoryRouter>
+          <FieldWorkerDashboard />
+        </MemoryRouter>
+      )
     );
 
     await waitFor(() => {
@@ -104,9 +107,11 @@ describe('FieldWorkerDashboard', () => {
     });
 
     render(
-      <MemoryRouter>
-        <FieldWorkerDashboard />
-      </MemoryRouter>
+      withQueryClient(
+        <MemoryRouter>
+          <FieldWorkerDashboard />
+        </MemoryRouter>
+      )
     );
 
     await waitFor(() => {
@@ -145,9 +150,11 @@ describe('FieldWorkerDashboard', () => {
     });
 
     render(
-      <MemoryRouter>
-        <FieldWorkerDashboard />
-      </MemoryRouter>
+      withQueryClient(
+        <MemoryRouter>
+          <FieldWorkerDashboard />
+        </MemoryRouter>
+      )
     );
 
     await waitFor(() => {
@@ -159,9 +166,11 @@ describe('FieldWorkerDashboard', () => {
 
   it('opens create project form when clicking button', async () => {
     render(
-      <MemoryRouter>
-        <FieldWorkerDashboard />
-      </MemoryRouter>
+      withQueryClient(
+        <MemoryRouter>
+          <FieldWorkerDashboard />
+        </MemoryRouter>
+      )
     );
 
     const createBtn = screen.getAllByRole('button', { name: /Create New Project/i })[0];

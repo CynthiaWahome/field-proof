@@ -1,8 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { Home, PlusSquare, FileText, User, Calculator } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
+import { useActiveProject } from '@/hooks/use-active-project';
 
 const baseNavItems = [
   { to: '/field_worker', icon: Home, label: 'Projects' },
@@ -15,24 +14,11 @@ const baseNavItems = [
 const BottomNav = () => {
   const location = useLocation();
   const { user } = useAuth();
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!user) return;
-    const fetchActiveProject = async () => {
-      const { data } = await supabase
-        .from('field_worker_projects')
-        .select('id')
-        .eq('field_worker_id', user.id)
-        .eq('is_active', true)
-        .maybeSingle();
-      setActiveProjectId(data?.id || null);
-    };
-    fetchActiveProject();
-    
-    const interval = setInterval(fetchActiveProject, 3000);
-    return () => clearInterval(interval);
-  }, [user]);
+  // Was a second, independent poller of the same query -- two timers asking one
+  // question. Shares the hook now, so react-query serves both callers from a
+  // single request whatever mounts.
+  const { project: activeProject } = useActiveProject();
+  const activeProjectId = activeProject?.id ?? null;
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-card border-t z-50 safe-area-bottom">

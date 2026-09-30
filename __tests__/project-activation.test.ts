@@ -3,6 +3,7 @@ import { renderHook, act } from '@testing-library/react';
 import { useFieldWorkerProjects } from '../src/hooks/use-field_worker-projects';
 import { supabase } from '../src/integrations/supabase/client';
 import { toast } from 'sonner';
+import { QueryWrapper } from './test-providers';
 
 // Mock Supabase and Sonner
 vi.mock('../src/integrations/supabase/client', () => ({
@@ -38,7 +39,7 @@ describe('Project Activation Race Condition Fix', () => {
   });
 
   it('should use the atomic activate_project RPC when toggling a project to active', async () => {
-    const { result } = renderHook(() => useFieldWorkerProjects());
+    const { result } = renderHook(() => useFieldWorkerProjects(), { wrapper: QueryWrapper });
 
     const mockProject = {
       id: 'proj-123',
@@ -63,7 +64,7 @@ describe('Project Activation Race Condition Fix', () => {
   });
 
   it('should handle deactivation (pausing) using a standard update', async () => {
-    const { result } = renderHook(() => useFieldWorkerProjects());
+    const { result } = renderHook(() => useFieldWorkerProjects(), { wrapper: QueryWrapper });
 
     const mockActiveProject = {
       id: 'proj-123',

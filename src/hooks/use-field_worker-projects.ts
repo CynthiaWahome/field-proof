@@ -1,4 +1,6 @@
 import { useState, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { activeProjectKey } from '@/hooks/use-active-project';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { toast } from 'sonner';
@@ -43,6 +45,9 @@ export type ProjectForm = typeof emptyForm;
 
 export function useFieldWorkerProjects() {
   const { user } = useAuth();
+  // The app is what changes which project is active, so it can say so rather
+  // than leaving every screen to discover it on a timer.
+  const queryClient = useQueryClient();
   const [projects, setProjects] = useState<FieldWorkerProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -128,7 +133,11 @@ export function useFieldWorkerProjects() {
         });
         
         if (activateError) throw activateError;
-        
+
+        // Level 2 of the ladder: tell the consumers, rather than have them ask
+        // on a clock. This is the invalidation that replaces the old polling.
+        await queryClient.invalidateQueries({ queryKey: activeProjectKey(user.id) });
+
         toast.success('Project created and activated!');
       }
 
@@ -176,6 +185,8 @@ export function useFieldWorkerProjects() {
           _project_id: project.id
         });
         if (error) throw error;
+
+        await queryClient.invalidateQueries({ queryKey: activeProjectKey(user.id) });
 
         if (currentlyActive) {
           toast.success(`"${currentlyActive.name}" paused. "${project.name}" is now active.`);
