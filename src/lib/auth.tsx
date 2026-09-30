@@ -119,6 +119,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryKey: ['user-role', user?.id],
     enabled: !!user && isVerified,
     staleTime: 5 * 60 * 1000,
+    // 'always', not the online-only default. Offline with no cached role the
+    // default pauses the query -- it reports itself as pending and never
+    // attempts, so roleLoading would stay true and ProtectedRoute would spin
+    // indefinitely. That is precisely the hang #72 removed, arriving through a
+    // different door. Attempting and failing gives ProtectedRoute the resolved
+    // state it needs to offer a retry, and fetchRole's own deadline bounds it.
+    networkMode: 'always',
+    retry: 1,
     queryFn: async () => {
       const resolved = await fetchRole(user!.id);
       // The role decides which half of the app someone lands in, so a wrong
@@ -133,7 +141,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Precise on purpose: a disabled query reports itself as pending in v5, so
   // `isPending` alone would leave a signed-out visitor looking like one whose
   // role is still loading.
-  const roleLoading = !!user && isVerified && roleQuery.isPending;
+  //
+  // `fetchStatus !== 'paused'` as well: a paused query reports pending without
+  // ever running, and treating that as "still loading" is how a spinner becomes
+  // permanent. Belt and braces alongside networkMode above.
+  const roleLoading =
+    !!user && isVerified && roleQuery.isPending && roleQuery.fetchStatus !== 'paused';
 
   useEffect(() => {
     // Use an object ref so the cleanup closure can flip it without re-renders.
