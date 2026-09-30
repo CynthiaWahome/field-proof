@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
+import { resolvePhotoUrl } from '@/lib/photo-urls';
 
 const FieldWorkerLayout = () => {
   const { user, signOut } = useAuth();
@@ -27,7 +28,11 @@ const FieldWorkerLayout = () => {
         .single();
 
       if (data) {
-        setAvatarUrl(data.avatar_url);
+        // Signed, not raw. The photos bucket went private in #58, so an unsigned
+        // path cannot load -- AvatarImage then failed quietly and fell through to
+        // the initials, which looks identical to having no photo set. The profile
+        // page resolves it the same way; this header was missed.
+        setAvatarUrl(await resolvePhotoUrl(data.avatar_url));
         const names = (data.full_name || '').split(' ');
         setInitials(names.map((n: string) => n[0]).join('').toUpperCase().slice(0, 2));
       }
