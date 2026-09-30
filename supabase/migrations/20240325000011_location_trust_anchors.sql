@@ -77,13 +77,33 @@ DECLARE
 BEGIN
   -- Our clock, unconditionally. captured_at keeps its meaning -- what the
   -- device asserted -- and the two disagreeing is itself worth seeing.
-  NEW.server_received_at := now();
+  --
+  -- clock_timestamp() rather than now(): now() returns the transaction's start
+  -- time, so a long-running or batched transaction would stamp a receipt time
+  -- earlier than the row actually arrived. For a column whose entire purpose is
+  -- to be the moment of arrival, that is the wrong reading.
+  NEW.server_received_at := clock_timestamp();
 
-  -- Absent accuracy counts as imprecise. A client that wants to avoid the flag
-  -- by omitting the field should not be rewarded for it, and a genuinely old
-  -- queued record is better described as unproven than as fine.
+  -- Flagged unless the reading is both present and usable.
+  --
+  -- Absent accuracy counts as imprecise: a client avoiding the flag by omitting
+  -- the field should not be rewarded, and an old queued record is better
+  -- described as unproven than as fine.
+  --
+  -- A non-positive accuracy counts too. The Geolocation spec defines it as a
+  -- non-negative radius, so zero or below is not a precise reading -- it is a
+  -- broken or fabricated one, and `-1` would otherwise have slipped through as
+  -- "better than the threshold".
+  --
+  -- And accuracy without coordinates is meaningless. A row claiming 10 m while
+  -- carrying no latitude or longitude would have read as precise while placing
+  -- nobody anywhere.
   NEW.location_imprecise := (
-    NEW.gps_accuracy_m IS NULL OR NEW.gps_accuracy_m > _max_accuracy_m
+    NEW.gps_accuracy_m IS NULL
+    OR NEW.gps_accuracy_m <= 0
+    OR NEW.gps_accuracy_m > _max_accuracy_m
+    OR NEW.latitude IS NULL
+    OR NEW.longitude IS NULL
   );
 
   RETURN NEW;

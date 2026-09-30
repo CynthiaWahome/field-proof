@@ -75,8 +75,16 @@ const FieldWorkerSubmit = () => {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    // watchPosition, not getCurrentPosition. The submit guard tells a worker with
+    // a vague reading to step outside and try again, and with a single fix that
+    // advice was impossible to follow: accuracy never changed, so they were stuck
+    // for good. A watch keeps the reading current as they move, which is what
+    // makes the instruction true.
+    let watchId: number | null = null;
+    let geocoded = false;
+
     if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
+      watchId = navigator.geolocation.watchPosition(
         async (pos) => {
           const { latitude, longitude, accuracy } = pos.coords;
           setLat(latitude);
@@ -85,12 +93,18 @@ const FieldWorkerSubmit = () => {
           // 5 m one are indistinguishable once stored.
           setAccuracy(accuracy);
           setGpsLoading(false);
-          
+
+          // Once only. Nominatim is a courtesy service with a rate limit, and a
+          // watch can fire many times a minute -- the label is for the worker's
+          // benefit, not evidence, so the first fix is good enough for it.
+          if (geocoded) return;
+          geocoded = true;
           try {
             const addr = await reverseGeocode(latitude, longitude);
             if (addr) setLocationName(addr);
           } catch (e) {
             logger.warn('location.reverse_geocode_failed', { error: e });
+            geocoded = false;
           }
         },
         () => {
@@ -120,6 +134,12 @@ const FieldWorkerSubmit = () => {
           }
         });
     }
+
+    // A watch left running outlives the screen and keeps the GPS awake, which on
+    // a field phone is a battery cost for nothing.
+    return () => {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    };
   }, [user, projectId]);
 
   const handlePhoto = async (file: File, type: 'before' | 'after') => {
@@ -313,7 +333,7 @@ const FieldWorkerSubmit = () => {
     errors[field] ? <p className="text-xs text-destructive mt-1">{errors[field]}</p> : null;
 
   const GpsOverlay = () =>
-    lat && lng ? (
+    lat != null && lng != null ? (
       <div className="absolute bottom-2 left-2 bg-foreground/80 text-background text-[11px] font-mono px-2 py-1 rounded flex items-center gap-1">
         <MapPin className="w-3 h-3" />
         {lat.toFixed(5)}, {lng.toFixed(5)}
@@ -366,7 +386,7 @@ const FieldWorkerSubmit = () => {
         <span className="text-muted-foreground flex items-center gap-1">
           <Loader2 className="w-3 h-3 animate-spin" /> Getting location…
         </span>
-      ) : lat && lng ? (
+      ) : lat != null && lng != null ? (
         <span className="font-mono text-foreground">{lat.toFixed(5)}, {lng.toFixed(5)}</span>
       ) : (
         <span className="text-destructive font-medium">GPS unavailable</span>
@@ -413,7 +433,7 @@ const FieldWorkerSubmit = () => {
           <p className="text-xs text-[hsl(var(--success))] font-medium">↓ {beforeFeedback}</p>
         )}
         <GpsBadge />
-        <NavButtons onNext={() => setStep(1)} nextDisabled={!beforePhoto || !lat || isCompressingBefore} />
+        <NavButtons onNext={() => setStep(1)} nextDisabled={!beforePhoto || lat === null || isCompressingBefore} />
       </CardContent>
     </Card>,
 
@@ -570,7 +590,7 @@ const FieldWorkerSubmit = () => {
             <span className="text-muted-foreground font-medium">Total Sq Ft</span>
             <span className="font-bold text-primary text-base">{sqFeet} sq ft</span>
           </div>
-          {lat && lng && (
+          {lat != null && lng != null && (
             <div className="flex justify-between">
               <span className="text-muted-foreground">GPS</span>
               <span className="font-mono text-xs text-foreground">{lat.toFixed(5)}, {lng.toFixed(5)}</span>
