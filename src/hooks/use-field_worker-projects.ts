@@ -1,4 +1,6 @@
 import { useState, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { activeProjectKey } from '@/hooks/use-active-project';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { toast } from 'sonner';
@@ -43,6 +45,9 @@ export type ProjectForm = typeof emptyForm;
 
 export function useFieldWorkerProjects() {
   const { user } = useAuth();
+  // The app is what changes which project is active, so it can say so rather
+  // than leaving every screen to discover it on a timer.
+  const queryClient = useQueryClient();
   const [projects, setProjects] = useState<FieldWorkerProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -128,7 +133,11 @@ export function useFieldWorkerProjects() {
         });
         
         if (activateError) throw activateError;
-        
+
+        // Level 2 of the ladder: tell the consumers, rather than have them ask
+        // on a clock. This is the invalidation that replaces the old polling.
+        await queryClient.invalidateQueries({ queryKey: activeProjectKey(user.id) });
+
         toast.success('Project created and activated!');
       }
 
@@ -147,6 +156,13 @@ export function useFieldWorkerProjects() {
     try {
       const { error } = await supabase.rpc('delete_project_with_submissions' as any, { _project_id: projectId } as any);
       if (error) throw error;
+
+      // The deleted project may have been the active one, which would leave
+      // BottomNav linking to it and ActiveProjectGuard admitting its children.
+      if (user) {
+        await queryClient.invalidateQueries({ queryKey: activeProjectKey(user.id) });
+      }
+
       toast.success('Project and linked submissions deleted');
       loadProjects();
       return true;
@@ -191,6 +207,13 @@ export function useFieldWorkerProjects() {
         if (error) throw error;
         toast.success(`"${project.name}" paused.`);
       }
+
+      // Outside the branches, because pausing changes the active project just as
+      // much as activating one does. While this polled every three seconds the
+      // omission was invisible -- the timer corrected it within moments. Removing
+      // the poll is what makes a missing invalidation permanent, so every path
+      // that changes this value now has to say so.
+      await queryClient.invalidateQueries({ queryKey: activeProjectKey(user.id) });
 
       await loadProjects();
     } catch (err: any) {

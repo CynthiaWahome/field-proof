@@ -34,7 +34,33 @@ import NotFound from "./pages/NotFound";
 import CheckEmail from "./pages/CheckEmail";
 import Privacy from "./pages/Privacy";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // How long a value is trusted without re-asking. Chosen from how often the
+      // data changes, not picked as a round number -- a worker's active project
+      // changes a few times a day, so a component mounting is no reason to
+      // re-fetch it.
+      staleTime: 5 * 60 * 1000,
+
+      // Cheap correctness for the cases a timer was standing in for: coming back
+      // to the tab, and the network returning. Both are events we can be told
+      // about, so there is nothing to poll for.
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
+
+      // Deliberately no refetchInterval anywhere. Polling is the fallback for
+      // when nothing can notify you; this app changes its own data and can
+      // invalidate by key instead.
+      refetchInterval: false,
+
+      // One retry, backed off. Offline the first attempt fails fast and a wall of
+      // retries only burns a field phone's battery.
+      retry: 1,
+      retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
+    },
+  },
+});
 
 const AppInner = () => {
   // Moved startAutoSync to lib/auth.tsx to ensure it only starts after session is valid
