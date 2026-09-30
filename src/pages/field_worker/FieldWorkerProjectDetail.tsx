@@ -389,9 +389,16 @@ const FieldWorkerProjectDetail = () => {
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={startEditing}>
                     <Pencil className="w-4 h-4" />
                   </Button>
-                  <Badge variant={project?.is_active ? 'default' : 'secondary'} className="text-[10px]">
-                    {project?.is_active ? 'Active' : 'Closed'}
-                  </Badge>
+                  {/* Only when the status is actually known. With project null --
+                      which is now a state this screen renders in -- `project?.is_active`
+                      is undefined, and the badge would have declared an active
+                      project "Closed". Saying nothing beats saying something wrong
+                      about a record someone is relying on. */}
+                  {project && (
+                    <Badge variant={project.is_active ? 'default' : 'secondary'} className="text-[10px]">
+                      {project.is_active ? 'Active' : 'Closed'}
+                    </Badge>
+                  )}
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5 mt-2">

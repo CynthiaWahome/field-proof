@@ -24,10 +24,18 @@ const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
     return <Navigate to="/login" replace />;
   }
 
-  // Spin only while the lookup is genuinely in flight. This used to key off
-  // `!role` alone, so a lookup that finished without finding one -- which is what
-  // a timed-out query returns -- left every role-gated route spinning forever.
-  if (allowedRoles && roleLoading) {
+  // Spin only while a lookup is in flight *and* there is nothing to show yet.
+  //
+  // Keying off `!role` alone left a timed-out lookup spinning forever, which is
+  // what the deadline was added to stop. But keying off `roleLoading` alone is
+  // worse in a quieter way: Supabase emits TOKEN_REFRESHED periodically,
+  // auth.tsx calls loadRole for it, and that sets roleLoading even when a role
+  // is already known -- so a background token refresh would replace the page
+  // with a spinner, unmount its children, and discard anything the worker had
+  // typed but not submitted.
+  //
+  // Both conditions together: block the first paint, never interrupt a session.
+  if (allowedRoles && roleLoading && !role) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center animate-pulse">
