@@ -12,8 +12,11 @@ import { profileSchema, getFieldErrors, validatePhoto } from '@/lib/validation';
 import { AVATAR_SIZE_LIMIT } from '@/lib/constants';
 import { uploadPhoto } from '@/lib/sync';
 import { resolvePhotoUrl } from '@/lib/photo-urls';
+import { useQueryClient } from '@tanstack/react-query';
+import { profileKey } from '@/hooks/use-profile';
 
 const FieldWorkerProfile = () => {
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -80,6 +83,12 @@ const FieldWorkerProfile = () => {
       if (updateError) throw updateError;
 
       setAvatarUrl(await resolvePhotoUrl(path));
+
+      // Tell everything else that reads this profile. Updating local state here
+      // left the header showing the previous photo until the user changed --
+      // in practice, until sign-out and back in.
+      await queryClient.invalidateQueries({ queryKey: profileKey(user.id) });
+
       toast.success('Photo updated!');
     } catch (err: any) {
       toast.error(err.message || 'Failed to upload photo');
@@ -110,6 +119,10 @@ const FieldWorkerProfile = () => {
         .eq('user_id', user.id);
 
       if (error) throw error;
+
+      // The name drives the header's initials, so this changes shared state too.
+      await queryClient.invalidateQueries({ queryKey: profileKey(user.id) });
+
       toast.success('Profile saved!');
     } catch (err: any) {
       toast.error(err.message || 'Failed to save');
