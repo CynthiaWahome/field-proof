@@ -29,6 +29,23 @@ export default defineConfig(({ mode, command }) => {
         "VITE_SUPABASE_ANON_KEY or VITE_SUPABASE_PUBLISHABLE_KEY",
     ].filter(Boolean);
 
+    // Present is not the same as correct. A build pointing at localhost is not a
+    // misconfiguration you notice -- it installs, opens, and fails every request
+    // silently, because on a phone 127.0.0.1 is the phone. Nothing reaches the
+    // server, so there is not even a log line to find. Caught once already, in an
+    // APK built from a .env.local left over from browser testing.
+    const url = env.VITE_SUPABASE_URL ?? "";
+    if (/^https?:\/\/(127\.0\.0\.1|localhost|0\.0\.0\.0|\[::1\])/.test(url)) {
+      throw new Error(
+        `Refusing to build against a local Supabase (${url}).\n` +
+          `A production bundle pointing at localhost cannot reach anything once ` +
+          `it leaves this machine.\n` +
+          `Keep local settings in .env.development.local, which "npm run dev" ` +
+          `reads and "npm run build" ignores. Note that a .env.local would ` +
+          `override both.`,
+      );
+    }
+
     if (missing.length > 0) {
       throw new Error(
         `Refusing to build without Supabase configuration.\n` +
