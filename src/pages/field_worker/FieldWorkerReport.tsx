@@ -39,6 +39,7 @@ import {
 import { cn } from '@/lib/utils';
 import { withResolvedPhotos } from '@/lib/photo-urls';
 import { logger } from '@/lib/logger';
+import { useOnlineStatus } from '@/hooks/use-online-status';
 import { withTimeout, DEFAULT_TIMEOUT_MS } from '@/lib/with-timeout';
 import { FIELD_WORKER_PROJECT_COLUMNS } from '@/hooks/use-field_worker-projects';
 
@@ -319,23 +320,46 @@ const FieldWorkerReport = () => {
   }, [user, refreshKey, rangeStart.getTime(), rangeEnd.getTime(), activeProjectId, projectLoaded]);
 
   const totalSqFt = Math.round(submissions.reduce((sum, s) => sum + Number(s.sq_feet || 0), 0));
-  const isSyncing = submissions.some((s) => s.status === 'syncing' || s.status === 'queued');
+  const isOnline = useOnlineStatus();
+
+  const unsyncedCount = submissions.filter(
+    (s) => s.status === 'syncing' || s.status === 'queued'
+  ).length;
+  const isSyncing = unsyncedCount > 0;
   const hasFailed = submissions.some((s) => s.status === 'failed');
+
+  // "queued" and "syncing" look identical to the worker but need different
+  // advice. syncAllPending (src/lib/sync.ts) breaks out of its loop as soon as
+  // navigator.onLine is false, so an offline device holds rows in "queued" with
+  // nothing actually in progress. Only one of these two states is resolved by
+  // waiting; the other needs the worker to get a connection.
+  const waitingForNetwork = isSyncing && !isOnline;
+
+  const syncBlockMessage = waitingForNetwork
+    ? `${unsyncedCount} ${unsyncedCount === 1 ? 'entry has' : 'entries have'} not reached the server yet, and this device is offline. Connect to the internet so the photos can upload, then download the report.`
+    : `${unsyncedCount} ${unsyncedCount === 1 ? 'photo is' : 'photos are'} still uploading. The report will be ready as soon as they finish.`;
 
   const handleDownloadClick = (type: 'daily' | 'weekly') => {
     if (submissions.length === 0) {
       toast.error('No entries to download.');
       return;
     }
-    
+
+    // A hard block, not a warning. A report is a claim that the work was done,
+    // and it is only worth anything once the photos backing it are on the server
+    // where they can be checked against their hashes. A report downloaded before
+    // then looks identical to a verified one and is not, and being a file on the
+    // worker's device, nothing can correct it afterwards.
     if (isSyncing) {
-      toast.info('Your report is being generated, but some photos are still uploading. The report will update once sync finishes.', {
-        duration: 5000,
-      });
-    } else if (hasFailed) {
-      toast.error('Some entries failed to sync. Please fix them before downloading the final report.');
+      toast.error(syncBlockMessage, { duration: 6000 });
+      return;
     }
-    
+
+    if (hasFailed) {
+      toast.error('Some entries failed to sync, so the report would be incomplete. Retry them from the project screen, then download.');
+      return;
+    }
+
     openConfirmDialog();
   };
 
@@ -1081,7 +1105,7 @@ const FieldWorkerReport = () => {
                     <Loader2 className="w-5 h-5 shrink-0 animate-spin text-blue-500" />
                     <div className="space-y-1">
                       <p className="font-semibold">Syncing Photos...</p>
-                      <p className="text-xs opacity-90">Some entries are still uploading. You can download the report now, or wait a moment for the high-resolution photos to finish syncing.</p>
+                      <p className="text-xs opacity-90">{syncBlockMessage}</p>
                     </div>
                   </div>
                 )}
@@ -1136,7 +1160,7 @@ const FieldWorkerReport = () => {
                     <Loader2 className="w-5 h-5 shrink-0 animate-spin text-blue-500" />
                     <div className="space-y-1">
                       <p className="font-semibold">Syncing Weekly Data...</p>
-                      <p className="text-xs opacity-90">Your report is generating, but some photos are still uploading. The final report will update automatically once sync finishes.</p>
+                      <p className="text-xs opacity-90">{syncBlockMessage}</p>
                     </div>
                   </div>
                 )}
