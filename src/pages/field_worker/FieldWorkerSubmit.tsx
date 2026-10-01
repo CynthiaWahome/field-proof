@@ -16,6 +16,10 @@ import { compressPhoto } from '@/lib/image-compression';
 import { reverseGeocode } from '@/hooks/use-reverse-geocode';
 import { logger } from '@/lib/logger';
 import { GPS_ACCURACY_WARN_M } from '@/lib/constants';
+// Aliased: `Camera` is already the lucide icon in this file.
+import { Camera as NativeCamera, CameraResultType, CameraSource } from '@capacitor/camera';
+import { Geolocation } from '@capacitor/geolocation';
+import { Capacitor } from '@capacitor/core';
 
 const STEP_LABELS = ['Before Photo', 'After Photo', 'Shop Details', 'Dimensions', 'Review'];
 
@@ -125,8 +129,13 @@ const FieldWorkerSubmit = () => {
     // makes the instruction true.
     let watchId: number | null = null;
     let geocoded = false;
+    let cancelled = false;
 
-    if (navigator.geolocation) {
+    const startWatch = () => {
+      if (!navigator.geolocation) {
+        setGpsLoading(false);
+        return;
+      }
       watchId = navigator.geolocation.watchPosition(
         async (pos) => {
           const { latitude, longitude, accuracy } = pos.coords;
@@ -169,9 +178,32 @@ const FieldWorkerSubmit = () => {
         },
         { enableHighAccuracy: true, timeout: 15000 }
       );
-    } else {
-      setGpsLoading(false);
-    }
+    };
+
+    // On Android the browser geolocation API is gated behind the OS runtime
+    // permission, and a WebView has nothing that asks for it. The manifest
+    // declaring ACCESS_FINE_LOCATION only makes the permission requestable --
+    // it does not grant it. Without this call watchPosition never fires, lat
+    // and lng stay null, and the submit guard blocks the worker with no way
+    // forward. Native only; on the web the browser prompts by itself.
+    void (async () => {
+      if (Capacitor.isNativePlatform()) {
+        try {
+          const status = await Geolocation.requestPermissions();
+          if (status.location === 'denied' && status.coarseLocation === 'denied') {
+            logger.warn('location.permission_denied', {});
+            setGpsError('Location permission is off. Enable it in Settings to submit work.');
+            setGpsLoading(false);
+            return;
+          }
+        } catch (err) {
+          // Fall through and let watchPosition surface the real failure rather
+          // than blocking the screen on a plugin error.
+          logger.warn('location.permission_request_failed', { err });
+        }
+      }
+      if (!cancelled) startWatch();
+    })();
 
     // Load project info
     if (user && projectId) {
@@ -202,9 +234,69 @@ const FieldWorkerSubmit = () => {
     // A watch left running outlives the screen and keeps the GPS awake, which on
     // a field phone is a battery cost for nothing.
     return () => {
+      // `cancelled` matters now that the watch starts after an await -- the
+      // screen can unmount while the permission dialog is still open.
+      cancelled = true;
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
     };
   }, [user, projectId]);
+
+  /**
+   * Native capture, camera only.
+   *
+   * The web path is <input type="file" capture="environment">, where `capture`
+   * is a HINT the WebView is free to ignore -- and most Android WebViews do,
+   * offering Gallery and Files alongside the camera. That matters here because
+   * GPS is read live by the watch above, at the moment of submission. A photo
+   * picked from the gallery was taken somewhere else at some other time, but
+   * gets stamped with wherever the worker is standing when they upload it. Five
+   * shops uploaded from a sofa on Friday all carry the sofa's coordinates, and
+   * the photo stops being evidence of anything.
+   *
+   * CameraSource.Camera removes the gallery option at the native layer, so it
+   * cannot be ignored. saveToGallery stays false so evidence does not land in
+   * the worker's personal photo roll.
+   */
+  const capturePhoto = async (type: 'before' | 'after') => {
+    try {
+      const photo = await NativeCamera.getPhoto({
+        source: CameraSource.Camera,
+        resultType: CameraResultType.Uri,
+        saveToGallery: false,
+        quality: 90,
+        allowEditing: false,
+      });
+
+      if (!photo.webPath) {
+        toast.error('Could not read that photo. Please try again.');
+        return;
+      }
+
+      // getPhoto hands back a URI, and the rest of this screen (validatePhoto,
+      // compressPhoto, hashBlob) is built around a File. Convert once here so
+      // both paths converge on the same handler and the hash stays comparable.
+      const res = await fetch(photo.webPath);
+      const blob = await res.blob();
+      const ext = photo.format || 'jpeg';
+      const file = new File([blob], `${type}-${Date.now()}.${ext}`, {
+        type: blob.type || `image/${ext}`,
+      });
+
+      await handlePhoto(file, type);
+    } catch (err) {
+      // The plugin throws on user cancellation too, which is not an error worth
+      // shouting about -- the worker simply backed out of the camera.
+      const message = err instanceof Error ? err.message : String(err);
+      if (/cancell?ed/i.test(message)) return;
+
+      logger.error('capture.failed', { err: message, type });
+      if (/denied|permission/i.test(message)) {
+        toast.error('Camera permission is off. Enable it in Settings to take photos.');
+      } else {
+        toast.error('Could not open the camera. Please try again.');
+      }
+    }
+  };
 
   const handlePhoto = async (file: File, type: 'before' | 'after') => {
     const photoError = validatePhoto(file);
@@ -436,7 +528,9 @@ const FieldWorkerSubmit = () => {
   }) => (
     <>
       <div
-        onClick={() => inputRef.current?.click()}
+        onClick={() =>
+          Capacitor.isNativePlatform() ? void capturePhoto(type) : inputRef.current?.click()
+        }
         className="border-2 border-dashed border-border rounded-xl aspect-[4/3] flex items-center justify-center cursor-pointer active:bg-accent overflow-hidden relative"
       >
         {preview ? (

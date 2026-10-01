@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background>
-        <inset android:drawable="@mipmap/ic_launcher_background" android:inset="16.7%" />
-    </background>
+    <!-- Full-bleed on purpose. The launcher masks this layer to whatever shape
+         the device uses (circle, squircle, rounded square), so any inset here
+         shows up as a transparent ring around the icon on the home screen.
+         Only the foreground gets the 16.7% safe-area inset. -->
+    <background android:drawable="@mipmap/ic_launcher_background" />
     <foreground>
         <inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="16.7%" />
     </foreground>
