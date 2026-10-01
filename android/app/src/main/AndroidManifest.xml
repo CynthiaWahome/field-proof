@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+      allowBackup="false" deliberately. The offline queue holds evidence -
+      photos, GPS fixes and shop details that have not synced yet. With backup
+      enabled that queue is eligible for Android cloud backup and device-to-device
+      transfer, which moves unsynced evidence onto a Google account and onto a new
+      handset outside our chain of custody. It also has to be declared on the Play
+      Data safety form. Nothing here is worth restoring: an unsynced submission
+      belongs to the device that captured it, and a synced one is already on the
+      server.
+    -->
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+
+    <!-- Permissions -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+      Without these the app silently cannot do the two things it exists to do.
+      A WebView gets no location and no camera on the strength of INTERNET alone,
+      and the failure looks like a bug in the app rather than a missing
+      declaration.
+
+      ACCESS_FINE_LOCATION, not only COARSE: coarse is roughly 3 km, which the
+      server flags as too imprecise to place anyone (20240325000011). Requesting
+      only coarse would mean every submission arriving already flagged.
+
+      android:required="false" on the hardware features so the Play Store does
+      not exclude devices that lack them outright - the app should install and
+      explain itself rather than be invisible in the listing.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!--
+      CAMERA is declared AND requested at runtime. Both halves are required and
+      the previous state had only the first, which is worse than neither:
+      Android throws SecurityException from ACTION_IMAGE_CAPTURE when an app
+      targeting M+ declares this permission without holding it, so the
+      declaration alone was breaking the capture it was meant to enable.
+
+      @capacitor/camera provides the runtime request (see capturePhoto in
+      FieldWorkerSubmit.tsx). It is used with CameraSource.Camera so the gallery
+      is not offered: a gallery photo was taken elsewhere at another time but
+      would be stamped with the worker's location at upload, which would make
+      the evidence meaningless.
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+</manifest>
