@@ -14,6 +14,54 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
+// Resolves the versionCode for this build.
+//
+// Unset -> the local default. Set -> it must be a positive integer, and a bad
+// value fails the build loudly rather than silently shipping the default.
+//
+// The silent path is the dangerous one. Groovy treats an empty string as false,
+// so `System.getenv("X") ? ... : 1` falls through to 1 when a CI system exports
+// the variable with no value -- which CI systems do. The build then succeeds,
+// produces versionCode 1, and Play rejects the upload with a message about a
+// duplicate version rather than anything pointing at the real cause.
+static int resolveVersionCode() {
+    // Bump this by hand for a local release build.
+    final int LOCAL_DEFAULT = 1
+
+    def raw = System.getenv("CI_BUILD_NUMBER")
+    if (raw == null) {
+        return LOCAL_DEFAULT
+    }
+
+    def value = raw.trim()
+    if (value.isEmpty()) {
+        throw new GradleException(
+            "CI_BUILD_NUMBER is set but empty. Either unset it to use the local " +
+            "default (${LOCAL_DEFAULT}), or give it a positive integer."
+        )
+    }
+    if (!value.isInteger()) {
+        throw new GradleException(
+            "CI_BUILD_NUMBER must be a positive integer, got '${value}'. " +
+            "Play orders releases by this number and rejects anything non-numeric."
+        )
+    }
+
+    // Play's hard ceiling. A build number that drifts past it -- a CI counter
+    // seeded from a timestamp, say -- is accepted by Gradle, ships, and is
+    // rejected at upload with nothing pointing back at the cause.
+    final int PLAY_MAX_VERSION_CODE = 2100000000
+
+    int parsed = value.toInteger()
+    if (parsed < 1 || parsed > PLAY_MAX_VERSION_CODE) {
+        throw new GradleException(
+            "CI_BUILD_NUMBER must be between 1 and ${PLAY_MAX_VERSION_CODE} " +
+            "(Google Play's maximum), got ${parsed}."
+        )
+    }
+    return parsed
+}
+
 android {
     namespace = "com.wamzii.fieldproof"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -21,7 +69,16 @@ android {
         applicationId "com.wamzii.fieldproof"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        // Play orders releases by versionCode and rejects any value it has seen
+        // before, so every upload needs a strictly higher number. Driving it
+        // from CI_BUILD_NUMBER lets a pipeline supply one without a commit,
+        // while a local build still gets the checked-in default.
+        //
+        // Bump the fallback by hand for a local release build. The failure is
+        // mundane and easy to hit: fix something, rebuild, upload, rejected,
+        // because the number did not move.
+        versionCode resolveVersionCode()
+        // Human-facing only. Play does not police this one.
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -42,9 +99,19 @@ android {
     }
     buildTypes {
         release {
-            // Without this, `bundleRelease` emits an unsigned bundle and Play
-            // rejects the upload with no explanation of which half is missing.
-            signingConfig signingConfigs.release
+            // Attached only when the credentials exist. signingConfigs.release
+            // is declared unconditionally but left empty without
+            // keystore.properties, and pointing a buildType at an empty signing
+            // config makes :app:signReleaseBundle throw a bare
+            // NullPointerException with no message -- which says nothing about
+            // a missing keystore.
+            //
+            // Without credentials the bundle builds unsigned, which is right
+            // for CI and for checking the build compiles. The check below makes
+            // sure an unsigned one is never mistaken for a releasable one.
+            if (keystorePropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -78,4 +145,27 @@ try {
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+// Prints the versionCode this build would use. Handy before an upload, since
+// Play rejects a value it has already seen and the number is otherwise only
+// visible inside the bundle.
+tasks.register("printVersionCode") {
+    doLast { println "versionCode=" + android.defaultConfig.versionCode }
+}
+
+// An unsigned bundle is a valid build artefact and a useless upload: Play
+// rejects it, and the rejection talks about signing rather than about the file
+// that is missing. Saying so at the end of the build puts the cause next to the
+// moment it was produced.
+tasks.whenTaskAdded { task ->
+    if (task.name == "bundleRelease" && !rootProject.file("keystore.properties").exists()) {
+        task.doLast {
+            logger.warn("")
+            logger.warn("  WARNING: this bundle is UNSIGNED and Play will reject it.")
+            logger.warn("  android/keystore.properties was not found.")
+            logger.warn("  Copy android/keystore.properties.example, fill it in, and rebuild.")
+            logger.warn("")
+        }
+    }
 }
