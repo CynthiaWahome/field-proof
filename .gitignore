@@ -38,3 +38,23 @@ supabase/.branches
 
 # Vercel
 .vercel
+
+# Android build and sync output.
+#
+# android/.gitignore already lists all of this, but it only exists on branches
+# that carry the android/ folder. On any other branch these paths are untracked
+# AND unignored, so a `git add -A` after a local build or `npx cap sync` stages
+# hundreds of generated files, including a debug APK and a full copy of the web
+# bundle. Mirrored here so it cannot happen whichever branch is checked out.
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/
+android/local.properties
+# `npx cap copy` writes the built web app into the native project.
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+*.apk
+*.aab

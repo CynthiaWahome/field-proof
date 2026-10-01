@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import LandingPage from '@/pages/LandingPage';
 
@@ -30,6 +30,18 @@ describe('LandingPage', () => {
     );
 
     expect(screen.getByText(/Sign In/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Field-Proof/i)[0]).toBeInTheDocument();
+    // By alt text, not by text: the header and footer render the brand SVG
+    // rather than a styled <span>, so a getByText match would find body copy
+    // elsewhere on the page and keep passing if the logo disappeared.
+    //
+    // Queried per landmark rather than page-wide. Each Wordmark renders a
+    // light/dark pair, so a page-wide count of two is satisfied by either
+    // location alone and would not notice the other being removed.
+    expect(
+      within(screen.getByRole('navigation')).getAllByAltText('FieldProof').length
+    ).toBeGreaterThan(0);
+    expect(
+      within(screen.getByRole('contentinfo')).getAllByAltText('FieldProof').length
+    ).toBeGreaterThan(0);
   });
 });
