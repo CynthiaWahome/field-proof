@@ -136,7 +136,7 @@ const ReportsPage = () => {
           );
         }
       } else if (format === 'excel') {
-        blob = generateExcel(report);
+        blob = await generateExcel(report);
         filename = `${baseName}.xlsx`;
       } else {
         blob = await generatePPTX(report);
