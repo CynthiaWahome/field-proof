@@ -52,10 +52,13 @@ captures/
 # Comment next line if keeping position of elements in Navigation Editor is relevant for you
 .idea/navEditor.xml
 
-# Keystore files
-# Uncomment the following lines if you do not want to check your keystore files in.
-#*.jks
-#*.keystore
+# Keystore files. Uncommented deliberately -- these were commented out, which
+# meant a keystore dropped anywhere under android/ would have been committed. A
+# signing key in a public repo is compromised the moment it is pushed, and
+# recovering means a new upload key and a support ticket to Google.
+*.jks
+*.keystore
+keystore.properties
 
 # External native build folder generated in Android Studio 2.2 and later
 .externalNativeBuild
