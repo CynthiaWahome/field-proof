@@ -1041,14 +1041,14 @@ const FieldWorkerReport = () => {
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       {s.before_photo_url ? (
-                        <img src={s.before_photo_url} alt="Before" className="rounded-md border aspect-[4/3] object-contain bg-muted w-full" />
+                        <img src={s.before_photo_url} alt={`Before photo of ${s.shop_name}`} className="rounded-md border aspect-[4/3] object-contain bg-muted w-full" />
                       ) : (
                         <div className="rounded-md border aspect-[4/3] bg-muted flex items-center justify-center text-sm text-muted-foreground">No photo</div>
                       )}
                     </div>
                     <div>
                       {s.after_photo_url ? (
-                        <img src={s.after_photo_url} alt="After" className="rounded-md border aspect-[4/3] object-contain bg-muted w-full" />
+                        <img src={s.after_photo_url} alt={`After photo of ${s.shop_name}`} className="rounded-md border aspect-[4/3] object-contain bg-muted w-full" />
                       ) : (
                         <div className="rounded-md border aspect-[4/3] bg-muted flex items-center justify-center text-sm text-muted-foreground">No photo</div>
                       )}
@@ -1220,14 +1220,14 @@ const FieldWorkerReport = () => {
                         <div className="grid grid-cols-2 gap-2">
                           <div>
                             {s.before_photo_url ? (
-                              <img src={s.before_photo_url} alt="Before" className="rounded-md border aspect-[4/3] object-contain bg-muted w-full" loading="lazy" />
+                              <img src={s.before_photo_url} alt={`Before photo of ${s.shop_name}`} className="rounded-md border aspect-[4/3] object-contain bg-muted w-full" loading="lazy" />
                             ) : (
                               <div className="rounded-md border aspect-[4/3] bg-muted flex items-center justify-center text-sm text-muted-foreground">No photo</div>
                             )}
                           </div>
                           <div>
                             {s.after_photo_url ? (
-                              <img src={s.after_photo_url} alt="After" className="rounded-md border aspect-[4/3] object-contain bg-muted w-full" loading="lazy" />
+                              <img src={s.after_photo_url} alt={`After photo of ${s.shop_name}`} className="rounded-md border aspect-[4/3] object-contain bg-muted w-full" loading="lazy" />
                             ) : (
                               <div className="rounded-md border aspect-[4/3] bg-muted flex items-center justify-center text-sm text-muted-foreground">No photo</div>
                             )}

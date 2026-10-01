@@ -523,8 +523,8 @@ const FieldWorkerProjectDetail = () => {
 
                   {(s.before_photo_url || s.after_photo_url) && (
                     <div className="grid grid-cols-2 gap-1.5 mt-2">
-                      {s.before_photo_url && <img src={s.before_photo_url} alt="Before" className="rounded aspect-[4/3] object-contain bg-muted w-full" />}
-                      {s.after_photo_url && <img src={s.after_photo_url} alt="After" className="rounded aspect-[4/3] object-contain bg-muted w-full" />}
+                      {s.before_photo_url && <img src={s.before_photo_url} alt={`Before photo of ${s.shop_name}`} className="rounded aspect-[4/3] object-contain bg-muted w-full" />}
+                      {s.after_photo_url && <img src={s.after_photo_url} alt={`After photo of ${s.shop_name}`} className="rounded aspect-[4/3] object-contain bg-muted w-full" />}
                     </div>
                   )}
 

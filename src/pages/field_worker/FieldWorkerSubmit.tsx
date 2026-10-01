@@ -674,14 +674,14 @@ const FieldWorkerSubmit = () => {
         <div className="grid grid-cols-2 gap-2">
           {beforePreview && (
             <div className="relative rounded-lg overflow-hidden">
-              <img src={beforePreview} alt="Before" className="aspect-square object-contain bg-muted w-full" />
+              <img src={beforePreview} alt={`Before photo of ${shopName || 'this shop'}`} className="aspect-square object-contain bg-muted w-full" />
               <span className="absolute top-1 left-1 bg-foreground/70 text-background text-[10px] px-1.5 py-0.5 rounded font-medium">BEFORE</span>
               <GpsOverlay />
             </div>
           )}
           {afterPreview && (
             <div className="relative rounded-lg overflow-hidden">
-              <img src={afterPreview} alt="After" className="aspect-square object-contain bg-muted w-full" />
+              <img src={afterPreview} alt={`After photo of ${shopName || 'this shop'}`} className="aspect-square object-contain bg-muted w-full" />
               <span className="absolute top-1 left-1 bg-primary text-primary-foreground text-[10px] px-1.5 py-0.5 rounded font-medium">AFTER</span>
             </div>
           )}

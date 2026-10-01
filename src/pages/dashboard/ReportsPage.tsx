@@ -247,10 +247,10 @@ const ReportsPage = () => {
                         <td className="px-3 py-2">
                           <div className="flex gap-1">
                             {s.before_photo_url && (
-                              <img src={s.before_photo_url} alt="Before" className="w-8 h-8 rounded object-cover" />
+                              <img src={s.before_photo_url} alt={`Before photo of ${s.shop_name}`} className="w-8 h-8 rounded object-cover" />
                             )}
                             {s.after_photo_url && (
-                              <img src={s.after_photo_url} alt="After" className="w-8 h-8 rounded object-cover" />
+                              <img src={s.after_photo_url} alt={`After photo of ${s.shop_name}`} className="w-8 h-8 rounded object-cover" />
                             )}
                             {!s.before_photo_url && !s.after_photo_url && (
                               <span className="text-xs text-muted-foreground">None</span>
