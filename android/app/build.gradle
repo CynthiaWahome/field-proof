@@ -1,5 +1,48 @@
 apply plugin: 'com.android.application'
 
+// Resolves the versionCode for this build.
+//
+// Unset -> the local default. Set -> it must be a positive integer, and a bad
+// value fails the build loudly rather than silently shipping the default.
+//
+// The silent path is the dangerous one. Groovy treats an empty string as false,
+// so `System.getenv("X") ? ... : 1` falls through to 1 when a CI system exports
+// the variable with no value -- which CI systems do. The build then succeeds,
+// produces versionCode 1, and Play rejects the upload with a message about a
+// duplicate version rather than anything pointing at the real cause.
+static int resolveVersionCode() {
+    // Bump this by hand for a local release build.
+    final int LOCAL_DEFAULT = 1
+
+    def raw = System.getenv("CI_BUILD_NUMBER")
+    if (raw == null) {
+        return LOCAL_DEFAULT
+    }
+
+    def value = raw.trim()
+    if (value.isEmpty()) {
+        throw new GradleException(
+            "CI_BUILD_NUMBER is set but empty. Either unset it to use the local " +
+            "default (${LOCAL_DEFAULT}), or give it a positive integer."
+        )
+    }
+    if (!value.isInteger()) {
+        throw new GradleException(
+            "CI_BUILD_NUMBER must be a positive integer, got '${value}'. " +
+            "Play orders releases by this number and rejects anything non-numeric."
+        )
+    }
+
+    int parsed = value.toInteger()
+    if (parsed < 1) {
+        throw new GradleException(
+            "CI_BUILD_NUMBER must be 1 or greater, got ${parsed}."
+        )
+    }
+    return parsed
+}
+
+
 android {
     namespace = "com.wamzii.fieldproof"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -15,7 +58,7 @@ android {
         // Bump the fallback by hand for a local release build. The failure is
         // mundane and easy to hit: fix something, rebuild, upload, rejected,
         // because the number did not move.
-        versionCode System.getenv("CI_BUILD_NUMBER") ? System.getenv("CI_BUILD_NUMBER").toInteger() : 1
+        versionCode resolveVersionCode()
         // Human-facing only. Play does not police this one.
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
