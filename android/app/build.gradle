@@ -1,5 +1,19 @@
 apply plugin: 'com.android.application'
 
+// Release signing credentials, read from android/keystore.properties -- a file
+// that is gitignored and exists only on a machine that is allowed to publish.
+// See android/keystore.properties.example for the keys it must contain.
+//
+// The existsCheck matters: CI, a fresh clone and any contributor without the
+// key still need `assembleDebug` and the test suite to run. Without the guard
+// every one of those fails on a missing file, so the absence of a key would
+// break builds that never needed one.
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace = "com.wamzii.fieldproof"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,8 +30,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            // Without this, `bundleRelease` emits an unsigned bundle and Play
+            // rejects the upload with no explanation of which half is missing.
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

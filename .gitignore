@@ -58,3 +58,9 @@ android/app/src/main/assets/capacitor.plugins.json
 android/app/src/main/res/xml/config.xml
 *.apk
 *.aab
+
+# Signing material. Never committed, on any branch.
+# android/.gitignore had *.jks commented out; this is the backstop.
+*.jks
+*.keystore
+keystore.properties
