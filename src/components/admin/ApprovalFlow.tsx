@@ -248,7 +248,7 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
                             <div className="grid grid-cols-2 gap-2">
                               {s.before_photo_url ? (
                                 <div className="relative">
-                                  <img src={s.before_photo_url} alt="Before" className="rounded-lg aspect-[4/3] object-cover w-full" />
+                                  <img src={s.before_photo_url} alt={`Before photo of ${s.shop_name}`} className="rounded-lg aspect-[4/3] object-cover w-full" />
                                   <span className="absolute top-1 left-1 bg-foreground/70 text-background text-[9px] px-1.5 py-0.5 rounded font-medium">BEFORE</span>
                                 </div>
                               ) : (
@@ -256,7 +256,7 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
                               )}
                               {s.after_photo_url ? (
                                 <div className="relative">
-                                  <img src={s.after_photo_url} alt="After" className="rounded-lg aspect-[4/3] object-cover w-full" />
+                                  <img src={s.after_photo_url} alt={`After photo of ${s.shop_name}`} className="rounded-lg aspect-[4/3] object-cover w-full" />
                                   <span className="absolute top-1 left-1 bg-primary text-primary-foreground text-[9px] px-1.5 py-0.5 rounded font-medium">AFTER</span>
                                 </div>
                               ) : (

@@ -127,8 +127,8 @@ const SubmissionsPage = () => {
                 )}
                 {(s.before_photo_url || s.after_photo_url) && (
                   <div className="grid grid-cols-2 gap-2 mt-3">
-                    {s.before_photo_url && <img src={s.before_photo_url} alt="Before" className="rounded-lg aspect-square object-cover" />}
-                    {s.after_photo_url && <img src={s.after_photo_url} alt="After" className="rounded-lg aspect-square object-cover" />}
+                    {s.before_photo_url && <img src={s.before_photo_url} alt={`Before photo of ${s.shop_name}`} className="rounded-lg aspect-square object-cover" />}
+                    {s.after_photo_url && <img src={s.after_photo_url} alt={`After photo of ${s.shop_name}`} className="rounded-lg aspect-square object-cover" />}
                   </div>
                 )}
               </CardContent>
