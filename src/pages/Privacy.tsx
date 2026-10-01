@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 // ---------------------------------------------------------------------------
 // TODO before Play submission — these are the only values that need changing.
 // ---------------------------------------------------------------------------
-const LEGAL_ENTITY = "[LEGAL ENTITY NAME]";
+// Kept in step with DeleteAccount.tsx -- change both together.
+const OPERATOR = "FieldProof";
 const CONTACT_EMAIL = "privacy@wamzii.com";
 const DATA_REGION = "[SUPABASE REGION]";
 const LAST_UPDATED = "24 September 2026";
@@ -37,7 +38,7 @@ const Privacy = () => {
 
         <Section title="1. Who we are">
           <p>
-            FieldProof is a field-work verification service operated by {LEGAL_ENTITY}, Kenya.
+            FieldProof is a field-work verification service operated by {OPERATOR}, Kenya.
             You can reach us about anything on this page at{" "}
             <a href={`mailto:${CONTACT_EMAIL}`} className="underline hover:text-foreground">
               {CONTACT_EMAIL}

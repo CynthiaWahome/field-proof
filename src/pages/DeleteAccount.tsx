@@ -14,7 +14,11 @@ import { Link } from "react-router-dom";
 //
 // TODO before Play submission -- same values as Privacy.tsx, keep them in step.
 // ---------------------------------------------------------------------------
-const LEGAL_ENTITY = "[LEGAL ENTITY NAME]";
+// Play requires the page to identify the app or developer shown on the store
+// listing. "FieldProof" is that name, so it is used directly rather than
+// carrying a separate legal entity. If the product is ever operated by a
+// registered company, change it here and in Privacy.tsx together.
+const OPERATOR = "FieldProof";
 const CONTACT_EMAIL = "privacy@wamzii.com";
 const RESPONSE_DAYS = 30;
 const EVIDENCE_RETENTION_YEARS = 7;
@@ -62,7 +66,7 @@ const DeleteAccount = () => {
         </h1>
         <p className="mt-3 text-sm text-muted-foreground">
           How to request deletion of your FieldProof account and the data
-          associated with it. FieldProof is operated by {LEGAL_ENTITY}.
+          associated with it. FieldProof is operated by {OPERATOR}.
         </p>
         <p className="mt-1 text-xs text-muted-foreground">Last updated {LAST_UPDATED}</p>
 
@@ -126,9 +130,12 @@ const DeleteAccount = () => {
             <li>Diagnostic logs associated with your account</li>
           </ul>
           <p>
-            Deleted records are removed from our live systems immediately and
-            from encrypted backups within {RESPONSE_DAYS} days, after which they
-            cannot be recovered.
+            Deleted records are removed from our live systems immediately. They
+            persist in encrypted backups for up to {RESPONSE_DAYS} days{" "}
+            <span className="font-medium text-foreground">
+              counted from the day the deletion is carried out
+            </span>
+            , not from the day you ask, and cannot be recovered after that.
           </p>
         </Section>
 
