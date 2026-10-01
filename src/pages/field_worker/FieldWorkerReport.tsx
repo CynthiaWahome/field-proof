@@ -365,6 +365,15 @@ const FieldWorkerReport = () => {
     return null;
   };
 
+  // exportBlocker closes over `submissions` from the render it was created in.
+  // The confirm dialog awaits a network write before generating, and the sync
+  // listener can refresh submissions during that await -- so a check made with
+  // the original closure would describe state that is already out of date. This
+  // ref is reassigned every render, so reading through it after an await sees
+  // the latest.
+  const exportBlockerRef = useRef(exportBlocker);
+  exportBlockerRef.current = exportBlocker;
+
   /** Guard wrapper so an export cannot be added later without the check. */
   const guardExport = (run: () => void | Promise<void>) => () => {
     const blocked = exportBlocker();
@@ -426,6 +435,15 @@ const FieldWorkerReport = () => {
       setProjectWard(confirmWard);
       setProjectSiteName(confirmSiteName);
     }
+    // Re-checked here, not only at the button. The await above is a network
+    // round trip with the dialog still open, and a sync completing or failing
+    // in that window can change whether this report may be produced at all.
+    const blocked = exportBlockerRef.current();
+    if (blocked) {
+      toast.error(blocked, { duration: 6000 });
+      return;
+    }
+
     setConfirmReportOpen(false);
     downloadDailyPDF();
   };
@@ -445,6 +463,15 @@ const FieldWorkerReport = () => {
       setProjectWard(confirmWard);
       setProjectSiteName(confirmSiteName);
     }
+    // Re-checked here, not only at the button. The await above is a network
+    // round trip with the dialog still open, and a sync completing or failing
+    // in that window can change whether this report may be produced at all.
+    const blocked = exportBlockerRef.current();
+    if (blocked) {
+      toast.error(blocked, { duration: 6000 });
+      return;
+    }
+
     setConfirmReportOpen(false);
     downloadWeeklyPDF();
   };
