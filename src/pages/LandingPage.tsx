@@ -47,7 +47,7 @@ const LandingPage = () => {
             <div className="w-8 h-8 bg-primary flex items-center justify-center">
               <Shield className="w-4 h-4 text-primary-foreground" />
             </div>
-            <span className="font-mono font-bold text-base tracking-tight uppercase">Field-Proof</span>
+            <span className="font-mono font-bold text-base tracking-tight uppercase">FieldProof</span>
           </div>
 
           {/* Audience toggle — desktop */}
@@ -128,7 +128,7 @@ const LandingPage = () => {
                     <span className="text-muted-foreground font-light">Job. Instantly.</span>
                   </h1>
                   <p className="text-lg sm:text-xl text-muted-foreground leading-relaxed mb-8 max-w-lg">
-                    Your workers may already be generating GPS-verified reports on Field-Proof. Enter their claim code to instantly see their full verified history — then roll out to your whole team.
+                    Your workers may already be generating GPS-verified reports on FieldProof. Enter their claim code to instantly see their full verified history — then roll out to your whole team.
                   </p>
                   <ul className="space-y-3 mb-8">
                     {[
@@ -212,7 +212,7 @@ const LandingPage = () => {
           ) : (
             <div className="grid sm:grid-cols-3 gap-0 border border-border">
               {[
-                { n: "01", icon: <Key className="w-6 h-6" />, title: "Get the Claim Code", body: "Ask a worker already on Field-Proof for their 6-digit project code. You don't need to set up the workers — they're already using it." },
+                { n: "01", icon: <Key className="w-6 h-6" />, title: "Get the Claim Code", body: "Ask a worker already on FieldProof for their 6-digit project code. You don't need to set up the workers — they're already using it." },
                 { n: "02", icon: <LayoutDashboard className="w-6 h-6" />, title: "Claim Their Data", body: "Enter the code into your org dashboard. The project links instantly — you see GPS-tagged before/after photos, sq footage, and timestamps." },
                 { n: "03", icon: <CheckCheck className="w-6 h-6" />, title: "Approve & Bill", body: "Supervisor and Manager approve reports digitally. The Manager-locked record is your immutable payment proof. No more chasing signatures." },
               ].map((step, i) => (
@@ -244,7 +244,7 @@ const LandingPage = () => {
               {audience === "worker" ? (
                 <>
                   <p className="text-lg text-muted-foreground leading-relaxed mb-6">
-                    Every week, Field-Proof compiles all your verified entries into a clean, professional report — before/after photos side by side, sq footage totals, Supervisor and Manager signature blocks included.
+                    Every week, FieldProof compiles all your verified entries into a clean, professional report — before/after photos side by side, sq footage totals, Supervisor and Manager signature blocks included.
                   </p>
                   <ul className="space-y-3 mb-6">
                     {[
@@ -301,7 +301,7 @@ const LandingPage = () => {
                 Your Workers Are<br />Already Verified.
               </h2>
               <p className="text-lg text-muted-foreground leading-relaxed mb-6">
-                Any worker can sign up and use Field-Proof independently — no organisation account needed. When you're ready to consolidate your team's data into one dashboard, a single 6-digit code links their existing work to your account.
+                Any worker can sign up and use FieldProof independently — no organisation account needed. When you're ready to consolidate your team's data into one dashboard, a single 6-digit code links their existing work to your account.
               </p>
               <p className="text-lg text-muted-foreground leading-relaxed mb-8">
                 Ask a worker for their project code. Enter it once. Their verified history, GPS records, and reports are immediately visible in your dashboard.
@@ -333,7 +333,7 @@ const LandingPage = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center mb-12">
             <h2 className="text-4xl sm:text-5xl font-bold uppercase tracking-tight mb-3">Replace the Old Way</h2>
-            <p className="opacity-60 font-mono text-base uppercase tracking-widest">What you're doing now vs Field-Proof</p>
+            <p className="opacity-60 font-mono text-base uppercase tracking-widest">What you're doing now vs FieldProof</p>
           </div>
           <div className="grid sm:grid-cols-2 gap-0 border border-primary-foreground/20 max-w-4xl mx-auto">
             <div className="p-8 sm:p-12 border-b sm:border-b-0 sm:border-r border-primary-foreground/20">
@@ -354,7 +354,7 @@ const LandingPage = () => {
               ))}
             </div>
             <div className="p-8 sm:p-12">
-              <p className="text-sm font-mono uppercase tracking-widest opacity-50 mb-8">With Field-Proof</p>
+              <p className="text-sm font-mono uppercase tracking-widest opacity-50 mb-8">With FieldProof</p>
               {[
                 "One app, zero groups",
                 "Auto-populated from submissions",
@@ -439,7 +439,7 @@ const LandingPage = () => {
             <div className="p-8 sm:p-12">
               <div className="w-12 h-12 bg-primary text-primary-foreground flex items-center justify-center mb-6"><LayoutDashboard className="w-6 h-6" /></div>
               <h3 className="text-2xl sm:text-3xl font-bold uppercase tracking-tight mb-3">For Organisations</h3>
-              <p className="text-base text-muted-foreground leading-relaxed mb-6">Your workers are already using Field-Proof independently. Enter a claim code to link their work to your org dashboard.</p>
+              <p className="text-base text-muted-foreground leading-relaxed mb-6">Your workers are already using FieldProof independently. Enter a claim code to link their work to your org dashboard.</p>
               <div className="text-4xl font-bold font-mono mb-1">Claim Code</div>
               <p className="text-sm font-mono uppercase tracking-widest text-muted-foreground mb-8">Enter a worker's FP-XXXX code to start</p>
               <Button variant="outline" className="w-full rounded-none h-14 font-mono uppercase tracking-widest text-base border-2" onClick={() => navigate("/login")}>
@@ -455,7 +455,7 @@ const LandingPage = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 bg-primary flex items-center justify-center"><Shield className="w-4 h-4 text-primary-foreground" /></div>
-            <span className="font-mono font-bold text-base uppercase tracking-tight">Field-Proof</span>
+            <span className="font-mono font-bold text-base uppercase tracking-tight">FieldProof</span>
           </div>
           <div className="flex flex-wrap gap-x-8 gap-y-3 text-sm font-mono uppercase tracking-widest text-muted-foreground">
             <a href="mailto:support@fieldproof.com" className="hover:text-foreground transition-colors">Support</a>
@@ -463,7 +463,7 @@ const LandingPage = () => {
             <a href="https://status.supabase.com/" target="_blank" rel="noreferrer" className="hover:text-foreground transition-colors">System Status</a>
             <span className="opacity-40">Privacy Policy</span>
           </div>
-          <p className="text-sm font-mono uppercase tracking-widest text-muted-foreground">© {currentYear} Field-Proof</p>
+          <p className="text-sm font-mono uppercase tracking-widest text-muted-foreground">© {currentYear} FieldProof</p>
         </div>
       </footer>
     </div>
@@ -491,7 +491,7 @@ const WorkerPhoneMockup = () => {
           <div className="bg-primary text-primary-foreground p-4">
             <div className="flex items-center gap-2 mb-1">
               <Shield className="w-3 h-3" />
-              <span className="text-xs font-mono uppercase tracking-widest opacity-70">Field-Proof</span>
+              <span className="text-xs font-mono uppercase tracking-widest opacity-70">FieldProof</span>
             </div>
             <div className="text-sm font-bold uppercase tracking-tight">New Entry</div>
             <div className="flex gap-2 mt-3">
@@ -581,7 +581,7 @@ const ReportMockup = () => (
       <div className="flex items-center justify-between mb-1">
         <div className="flex items-center gap-2">
           <Shield className="w-4 h-4" />
-          <span className="text-xs font-mono uppercase tracking-widest opacity-80">Field-Proof</span>
+          <span className="text-xs font-mono uppercase tracking-widest opacity-80">FieldProof</span>
         </div>
         <span className="text-xs font-mono opacity-60">Week 12 · {currentYear}</span>
       </div>

@@ -30,6 +30,6 @@ describe('LandingPage', () => {
     );
 
     expect(screen.getByText(/Sign In/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Field-Proof/i)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/FieldProof/i)[0]).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-# Field-Proof 🛡️
+# FieldProof
 **Trust-as-a-Service for Field Operations**
 
 [![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
@@ -14,9 +14,9 @@
 [![PWA](https://img.shields.io/badge/PWA-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)](https://developer.chrome.com/docs/workbox/)
 [![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
 
-Field-Proof is a high-integrity field-activity monitoring and verification platform designed for industries requiring verifiable physical proof-of-work (e.g., construction, maintenance, logistics, and site inspections). It bridges the "trust gap" between off-site management and on-site labor through **immutable, GPS-verified evidence**.
+FieldProof is a high-integrity field-activity monitoring and verification platform designed for industries requiring verifiable physical proof-of-work (e.g., construction, maintenance, logistics, and site inspections). It bridges the "trust gap" between off-site management and on-site labor through **immutable, GPS-verified evidence**.
 
-Unlike traditional Field Service Management (FSM) tools that focus on scheduling and invoicing, Field-Proof is an **Audit & Governance** tool. It prioritizes the **validity** of the work over the **billing** of the work.
+Unlike traditional Field Service Management (FSM) tools that focus on scheduling and invoicing, FieldProof is an **Audit & Governance** tool. It prioritizes the **validity** of the work over the **billing** of the work.
 
 ---
 
