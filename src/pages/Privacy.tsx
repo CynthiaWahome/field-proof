@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 const OPERATOR = "FieldProof";
 const CONTACT_EMAIL = "privacy@wamzii.com";
 const DATA_REGION = "[SUPABASE REGION]";
-const LAST_UPDATED = "24 September 2026";
+const LAST_UPDATED = "1 October 2026";
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section className="mt-10">
