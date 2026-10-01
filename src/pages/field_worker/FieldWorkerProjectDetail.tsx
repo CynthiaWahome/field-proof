@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -225,18 +225,33 @@ const FieldWorkerProjectDetail = () => {
     [filteredSubmissions, subPage]
   );
 
+  // The cleanup below needs the latest submissions to revoke their blob URLs,
+  // but reading them through a dependency is what caused the loop this replaces:
+  // loadData sets allSubmissions to a fresh array, a fresh array is a new
+  // reference even when the rows are identical, the dependency therefore changes
+  // on every load, and the effect re-runs and loads again. A device session
+  // logged 209 identical requests to each of two endpoints in about a minute,
+  // roughly 3 per second, still going when the log ended. Every response was
+  // 200, so nothing surfaced as an error.
+  //
+  // A ref carries the current value into cleanup without being a dependency.
+  const submissionsRef = useRef(allSubmissions);
+  useEffect(() => {
+    submissionsRef.current = allSubmissions;
+  }, [allSubmissions]);
+
   useEffect(() => {
     loadData();
     const unsub = onSyncChange(loadData);
-    return () => { 
+    return () => {
       unsub();
-      // Cleanup blob URLs to prevent memory leaks
-      allSubmissions.forEach(s => {
+      // Revoke blob URLs so the previews do not leak.
+      submissionsRef.current.forEach(s => {
         if (s.before_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.before_photo_url);
         if (s.after_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.after_photo_url);
       });
     };
-  }, [loadData, allSubmissions]);
+  }, [loadData]);
 
   const handleDeleteLocal = async (localId: number) => {
     try {

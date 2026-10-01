@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -190,17 +190,28 @@ const FieldWorkerReport = () => {
     return `${format(weekStart, 'PP')} — ${format(weekEnd, 'PP')}`;
   }, [tab, dailyDate, weekStart, weekEnd]);
 
+  // Same reason as the ref in FieldWorkerProjectDetail: cleanup needs the current
+  // submissions, but having them as a dependency means every load tears this
+  // effect down and runs the cleanup. That resubscribes to onSyncChange on every
+  // load, and worse, revokes blob URLs that the rows about to render are still
+  // using -- so an offline photo preview can blank out mid-session.
+  const submissionsRef = useRef(submissions);
+  useEffect(() => {
+    submissionsRef.current = submissions;
+  }, [submissions]);
+
   useEffect(() => {
     const unsub = onSyncChange(() => setRefreshKey((prev) => prev + 1));
     return () => {
       unsub();
-      // Cleanup blob URLs to prevent memory leaks
-      submissions.forEach(s => {
+      // Revoke blob URLs so the previews do not leak. Safe here because this
+      // only runs when the screen is actually going away.
+      submissionsRef.current.forEach(s => {
         if (s.before_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.before_photo_url);
         if (s.after_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.after_photo_url);
       });
     };
-  }, [submissions]);
+  }, []);
 
   // Refresh project data when page mounts (to get latest from database)
   useEffect(() => {
