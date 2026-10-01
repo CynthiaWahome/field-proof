@@ -1,10 +1,9 @@
 FieldProof — Site Stamp
 
 Font: Manrope Bold (700) for the wordmark. Manrope is also the UI typeface,
-self-hosted from public/fonts and declared in tailwind.config.ts -- nothing is
-fetched from fonts.googleapis.com. Space Mono is kept for coordinates and
-measurements, where equal digit widths and clearly distinct 0/O and 1/l matter
-more than matching the brand.
+self-hosted from public/fonts and declared in tailwind.config.ts. Space Mono is
+used for coordinates and measurements, where equal digit widths and distinct
+0/O and 1/l matter more than matching the brand.
 
 Licences travel with the files: public/fonts/OFL-Manrope.txt and
 public/fonts/OFL-SpaceMono.txt. The SIL Open Font License requires this, and it

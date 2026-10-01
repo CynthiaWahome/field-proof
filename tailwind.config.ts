@@ -14,10 +14,10 @@ export default {
   	},
   	extend: {
   		fontFamily: {
-  			// Manrope is the brand typeface (see src/assets/brand/BRAND.md) and is now
-			// the UI typeface too, self-hosted from public/fonts. It replaces Space
-			// Grotesk, which had been rendering the whole app from here while
-			// src/index.css separately claimed Inter -- a variable nothing read.
+  			// The brand typeface (src/assets/brand/BRAND.md), self-hosted from
+			// public/fonts. This key is what the app actually renders in -- body
+			// resolves its family through the font-sans utility, not through any
+			// CSS variable.
 			sans: [
 				'Manrope',
 				'ui-sans-serif',
@@ -31,11 +31,9 @@ export default {
 				'Noto Sans',
 				'sans-serif'
 			],
-			// Kept, and kept deliberately. Coordinates and measurements are the one
-			// place in this app where misreading a character does real damage --
-			// 36.8219 against 36.82l9 breaks an audit trail. A monospace face is
-			// built for exactly that: equal digit widths so columns align, and
-			// aggressively distinguished 0/O and 1/l/I.
+			// Coordinates and measurements, not decoration. 36.8219 misread as
+			// 36.82l9 breaks an audit trail, and a monospace face is built for that:
+			// equal digit widths so columns align, and distinct 0/O and 1/l/I.
 			mono: [
 				'Space Mono',
 				'ui-monospace',

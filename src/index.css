@@ -1,26 +1,15 @@
 /*
- * Fonts are served from public/fonts, not fetched from fonts.googleapis.com.
- *
- * Six @import lines used to sit here, and four of them bought nothing: Inter
- * and Space Mono were each imported twice, and Lora was never used by anything.
- * Worse, an @import is render-blocking -- the browser will not paint text until
- * the font arrives -- and this app ships inside a Capacitor WebView for workers
- * on metered mobile data with poor signal. An offline-first app with a local
- * submission queue was fetching its own labels from Google's servers at
- * startup; on a weak connection that is a screen of buttons with no words on
- * them, which reads as a frozen app rather than a loading one.
- *
- * Self-hosted, the files ship inside the APK and are there before the first
- * paint. It also stops every user's IP address being handed to a third party.
- *
- * font-display: swap renders fallback text immediately and swaps when the face
- * is ready, so a slow font can never hide the text (FOUT, not FOIT).
+ * Fonts are self-hosted from public/fonts. Do not replace these with
+ * @import url(fonts.googleapis.com) -- that is render-blocking, and this app
+ * ships inside a Capacitor WebView for workers on metered data with poor
+ * signal. A font fetched at startup means a screen of buttons with no words on
+ * it, which reads as a frozen app. Self-hosted, the files are in the APK before
+ * first paint, and no user IP is handed to a third party.
  */
 @font-face {
   font-family: 'Manrope';
   src: url('/fonts/Manrope-Variable.ttf') format('truetype-variations');
-  /* One variable file covers the whole 200-800 range, so every weight the UI
-     uses costs a single request instead of one file per weight. */
+  /* One variable file covers 200-800, so every weight costs one request. */
   font-weight: 200 800;
   font-style: normal;
   font-display: swap;
@@ -97,12 +86,10 @@
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
     --sidebar: 0 0% 98%;
-    /* --font-sans and --font-serif used to be declared here and were read by
-       nothing -- no var(--font-sans) existed anywhere in src/. --font-sans said
-       'Inter' while the body actually rendered in Space Grotesk via Tailwind's
-       font-sans utility, so the variable documented a font the app did not use.
-       A config value nothing reads is worse than none: it stops you looking.
-       Font families now live in tailwind.config.ts only, in one place. */
+    /* Font families live in tailwind.config.ts, not here. A --font-sans
+       declared in this block is read by nothing: the body resolves its family
+       through Tailwind's font-sans utility, so a variable set here looks
+       authoritative and has no effect. */
     --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
     --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
