@@ -33,10 +33,16 @@ static int resolveVersionCode() {
         )
     }
 
+    // Play's hard ceiling. A build number that drifts past it -- a CI counter
+    // seeded from a timestamp, say -- is accepted by Gradle, ships, and is
+    // rejected at upload with nothing pointing back at the cause.
+    final int PLAY_MAX_VERSION_CODE = 2100000000
+
     int parsed = value.toInteger()
-    if (parsed < 1) {
+    if (parsed < 1 || parsed > PLAY_MAX_VERSION_CODE) {
         throw new GradleException(
-            "CI_BUILD_NUMBER must be 1 or greater, got ${parsed}."
+            "CI_BUILD_NUMBER must be between 1 and ${PLAY_MAX_VERSION_CODE} " +
+            "(Google Play's maximum), got ${parsed}."
         )
     }
     return parsed
