@@ -7,7 +7,16 @@ android {
         applicationId "com.wamzii.fieldproof"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        // Play orders releases by versionCode and rejects any value it has seen
+        // before, so every upload needs a strictly higher number. Driving it
+        // from CI_BUILD_NUMBER lets a pipeline supply one without a commit,
+        // while a local build still gets the checked-in default.
+        //
+        // Bump the fallback by hand for a local release build. The failure is
+        // mundane and easy to hit: fix something, rebuild, upload, rejected,
+        // because the number did not move.
+        versionCode System.getenv("CI_BUILD_NUMBER") ? System.getenv("CI_BUILD_NUMBER").toInteger() : 1
+        // Human-facing only. Play does not police this one.
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -51,4 +60,11 @@ try {
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+// Prints the versionCode this build would use. Handy before an upload, since
+// Play rejects a value it has already seen and the number is otherwise only
+// visible inside the bundle.
+tasks.register("printVersionCode") {
+    doLast { println "versionCode=" + android.defaultConfig.versionCode }
 }
