@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import {
   Shield, MapPin, Camera, CheckCircle2, ChevronRight, Zap,
   Sun, Clock, Wallet, Key, LayoutDashboard, AlertTriangle,
@@ -473,7 +473,8 @@ const LandingPage = () => {
             <a href="mailto:support@fieldproof.com" className="hover:text-foreground transition-colors">Support</a>
             <a href="/login" className="hover:text-foreground transition-colors">Admin Login</a>
             <a href="https://status.supabase.com/" target="_blank" rel="noreferrer" className="hover:text-foreground transition-colors">System Status</a>
-            <span className="opacity-40">Privacy Policy</span>
+            <Link to="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link>
+            <Link to="/delete-account" className="hover:text-foreground transition-colors">Delete Account</Link>
           </div>
           <p className="text-sm font-mono uppercase tracking-widest text-muted-foreground">© {currentYear} FieldProof</p>
         </div>

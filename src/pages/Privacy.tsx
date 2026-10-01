@@ -3,10 +3,11 @@ import { Link } from "react-router-dom";
 // ---------------------------------------------------------------------------
 // TODO before Play submission — these are the only values that need changing.
 // ---------------------------------------------------------------------------
-const LEGAL_ENTITY = "[LEGAL ENTITY NAME]";
+// Kept in step with DeleteAccount.tsx -- change both together.
+const OPERATOR = "FieldProof";
 const CONTACT_EMAIL = "privacy@wamzii.com";
 const DATA_REGION = "[SUPABASE REGION]";
-const LAST_UPDATED = "24 September 2026";
+const LAST_UPDATED = "1 October 2026";
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section className="mt-10">
@@ -37,7 +38,7 @@ const Privacy = () => {
 
         <Section title="1. Who we are">
           <p>
-            FieldProof is a field-work verification service operated by {LEGAL_ENTITY}, Kenya.
+            FieldProof is a field-work verification service operated by {OPERATOR}, Kenya.
             You can reach us about anything on this page at{" "}
             <a href={`mailto:${CONTACT_EMAIL}`} className="underline hover:text-foreground">
               {CONTACT_EMAIL}
@@ -133,10 +134,13 @@ const Privacy = () => {
             is inaccurate, a correction is recorded as a new entry alongside the original rather
             than replacing it. Deletion requests for evidence may be limited where your
             organisation has a legitimate need to retain it; in that case, please direct your
-            request to them.
+            request to them. If you work independently and your submissions are not linked to
+            any organisation, no such limit applies and your evidence is deleted with your
+            account.
           </p>
           <p>
-            To request deletion of your account, email{" "}
+            To request deletion of your account, follow the steps on the{" "}
+            <Link to="/delete-account" className="font-medium text-foreground underline underline-offset-2">account deletion page</Link>, or email{" "}
             <a href={`mailto:${CONTACT_EMAIL}`} className="underline hover:text-foreground">
               {CONTACT_EMAIL}
             </a>{" "}
