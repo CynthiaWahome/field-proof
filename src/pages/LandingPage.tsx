@@ -9,10 +9,26 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import logoHorizontal from '@/assets/brand/logo-horizontal.svg';
+import logoHorizontalDark from '@/assets/brand/logo-horizontal-dark.svg';
 
 type Audience = "worker" | "org";
 
 const currentYear = new Date().getFullYear();
+
+
+/**
+ * The delivered wordmark rather than a lucide Shield in a coloured box.
+ * Two <img> tags with dark: classes because the SVGs are separate files per
+ * BRAND.md -- forest on light surfaces, white on dark -- and the mark must not
+ * be recoloured with CSS filters.
+ */
+const Wordmark = ({ className = 'h-7' }: { className?: string }) => (
+  <>
+    <img src={logoHorizontal} alt="FieldProof" className={`${className} w-auto dark:hidden`} />
+    <img src={logoHorizontalDark} alt="FieldProof" className={`${className} w-auto hidden dark:block`} />
+  </>
+);
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -43,11 +59,8 @@ const LandingPage = () => {
       {/* ── NAV ── */}
       <nav className={`sticky top-0 z-50 border-b transition-all duration-200 ${scrolled ? "bg-background/95 backdrop-blur-sm" : "bg-background"}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="w-8 h-8 bg-primary flex items-center justify-center">
-              <Shield className="w-4 h-4 text-primary-foreground" />
-            </div>
-            <span className="font-mono font-bold text-base tracking-tight uppercase">FieldProof</span>
+          <div className="flex items-center shrink-0">
+            <Wordmark className="h-8" />
           </div>
 
           {/* Audience toggle — desktop */}
@@ -453,9 +466,8 @@ const LandingPage = () => {
       {/* ── FOOTER ── */}
       <footer className="py-10 border-t">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 bg-primary flex items-center justify-center"><Shield className="w-4 h-4 text-primary-foreground" /></div>
-            <span className="font-mono font-bold text-base uppercase tracking-tight">FieldProof</span>
+          <div className="flex items-center">
+            <Wordmark className="h-7" />
           </div>
           <div className="flex flex-wrap gap-x-8 gap-y-3 text-sm font-mono uppercase tracking-widest text-muted-foreground">
             <a href="mailto:support@fieldproof.com" className="hover:text-foreground transition-colors">Support</a>

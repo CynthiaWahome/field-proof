@@ -1,5 +1,13 @@
-# FieldProof
-**Trust-as-a-Service for Field Operations**
+<p align="center">
+  <picture>
+    <!-- The white wordmark on GitHub's dark theme, forest on light. BRAND.md:
+         white mark on dark surfaces, forest on white or amber. -->
+    <source media="(prefers-color-scheme: dark)" srcset="src/assets/brand/logo-horizontal-dark.svg">
+    <img src="src/assets/brand/logo-horizontal.svg" alt="FieldProof" width="340">
+  </picture>
+</p>
+
+<p align="center"><strong>Trust-as-a-Service for Field Operations</strong></p>
 
 [![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
 [![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://reactjs.org/)

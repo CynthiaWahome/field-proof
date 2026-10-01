@@ -30,6 +30,10 @@ describe('LandingPage', () => {
     );
 
     expect(screen.getByText(/Sign In/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/FieldProof/i)[0]).toBeInTheDocument();
+    // By alt text, not by text: the header and footer render the brand SVG
+    // rather than a styled <span>, so a getByText match would be body copy
+    // elsewhere on the page and would keep passing if the logo disappeared.
+    // One in the header, one in the footer, each with a light/dark pair.
+    expect(screen.getAllByAltText('FieldProof').length).toBeGreaterThanOrEqual(2);
   });
 });
