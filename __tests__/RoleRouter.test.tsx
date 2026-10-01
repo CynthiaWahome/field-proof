@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import RoleRouter from "@/pages/RoleRouter";
 
@@ -63,7 +64,15 @@ vi.mock("@/lib/auth", () => ({
 
 /** Render RoleRouter */
 function renderWithContext() {
-  return render(<RoleRouter />);
+  // RoleRouter renders LandingPage, which uses <Link> for the footer's privacy
+  // and account-deletion links. A <Link> outside a router throws on a null
+  // context, so the router has to be here -- it was only absent before because
+  // the footer used raw <a href>, which needs no context.
+  return render(
+    <MemoryRouter>
+      <RoleRouter />
+    </MemoryRouter>
+  );
 }
 
 /** A verified session fixture */

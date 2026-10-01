@@ -33,6 +33,7 @@ import ReportsPage from "@/pages/dashboard/ReportsPage";
 import NotFound from "./pages/NotFound";
 import CheckEmail from "./pages/CheckEmail";
 import Privacy from "./pages/Privacy";
+import DeleteAccount from "./pages/DeleteAccount";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -71,6 +72,7 @@ const AppInner = () => {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/privacy" element={<Privacy />} />
+      <Route path="/delete-account" element={<DeleteAccount />} />
       <Route path="/" element={<RoleRouter />} />
 
       <Route

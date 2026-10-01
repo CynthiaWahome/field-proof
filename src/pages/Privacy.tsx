@@ -136,7 +136,8 @@ const Privacy = () => {
             request to them.
           </p>
           <p>
-            To request deletion of your account, email{" "}
+            To request deletion of your account, follow the steps on the{" "}
+            <Link to="/delete-account" className="font-medium text-foreground underline underline-offset-2">account deletion page</Link>, or email{" "}
             <a href={`mailto:${CONTACT_EMAIL}`} className="underline hover:text-foreground">
               {CONTACT_EMAIL}
             </a>{" "}
