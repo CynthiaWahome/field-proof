@@ -190,9 +190,28 @@ const FieldWorkerSubmit = () => {
       if (Capacitor.isNativePlatform()) {
         try {
           const status = await Geolocation.requestPermissions();
-          if (status.location === 'denied' && status.coarseLocation === 'denied') {
-            logger.warn('location.permission_denied', {});
-            setGpsError('Location permission is off. Enable it in Settings to submit work.');
+
+          // Android 12+ offers Precise and Approximate as a user choice, and
+          // choosing Approximate returns location:'denied' with
+          // coarseLocation:'granted'. That is a downgrade, not a refusal, so
+          // testing both for 'denied' lets it through -- and an approximate fix
+          // is roughly 3 km, far outside GPS_ACCURACY_WARN_M. Every reading
+          // would then be rejected by locationBlocker with "Step outside or
+          // wait a moment", advice no amount of walking can satisfy, because
+          // precision is a settings choice rather than a signal problem. That
+          // is the same dead end the watchPosition note above describes, so it
+          // is caught here with the one instruction that actually resolves it.
+          if (status.location !== 'granted') {
+            const approximateOnly = status.coarseLocation === 'granted';
+            logger.warn('location.permission_insufficient', {
+              location: status.location,
+              coarseLocation: status.coarseLocation,
+            });
+            setGpsError(
+              approximateOnly
+                ? 'Location is set to Approximate, which is not precise enough to record work. Turn on Precise location for FieldProof in your phone Settings, then reopen this screen.'
+                : 'Location permission is off. Enable it in Settings to submit work.'
+            );
             setGpsLoading(false);
             return;
           }
