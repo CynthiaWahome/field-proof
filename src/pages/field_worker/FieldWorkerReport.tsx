@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { onSyncChange } from '@/lib/sync';
+import { onSyncChange, syncAllPending } from '@/lib/sync';
 import { Card, CardContent } from '@/components/ui/card';
 import { mapOfflineSubmissionToUI } from '@/lib/mappers';
 import { Button } from '@/components/ui/button';
@@ -339,24 +339,54 @@ const FieldWorkerReport = () => {
     ? `${unsyncedCount} ${unsyncedCount === 1 ? 'entry has' : 'entries have'} not reached the server yet, and this device is offline. Connect to the internet so the photos can upload, then download the report.`
     : `${unsyncedCount} ${unsyncedCount === 1 ? 'photo is' : 'photos are'} still uploading. The report will be ready as soon as they finish.`;
 
-  const handleDownloadClick = (type: 'daily' | 'weekly') => {
-    if (submissions.length === 0) {
-      toast.error('No entries to download.');
+  /**
+   * One eligibility check for every export path.
+   *
+   * Returns the reason an export must not happen, or null when it may. Each
+   * entrypoint calls this -- PDF, DOCX, PPTX, the photo ZIP and WhatsApp share
+   * -- because a block that covers only some of them is not a block. Viewing
+   * the entries on this screen is unaffected; what is gated is producing a
+   * file that claims the work is verified.
+   */
+  const exportBlocker = (): string | null => {
+    if (submissions.length === 0) return 'No entries to download.';
+    if (isSyncing) return syncBlockMessage;
+    if (hasFailed) {
+      return 'Some entries failed to sync, so the report would be incomplete. Use Retry sync below, then download.';
+    }
+    return null;
+  };
+
+  /** Guard wrapper so an export cannot be added later without the check. */
+  const guardExport = (run: () => void | Promise<void>) => () => {
+    const blocked = exportBlocker();
+    if (blocked) {
+      toast.error(blocked, { duration: 6000 });
       return;
     }
+    void run();
+  };
+
+  const retrySync = async () => {
+    if (!isOnline) {
+      toast.error('Still offline. Connect to the internet to retry.');
+      return;
+    }
+    toast.info('Retrying sync…');
+    await syncAllPending({ includeFailed: true });
+    setRefreshKey((prev) => prev + 1);
+  };
+
+  const handleDownloadClick = (type: 'daily' | 'weekly') => {
 
     // A hard block, not a warning. A report is a claim that the work was done,
     // and it is only worth anything once the photos backing it are on the server
     // where they can be checked against their hashes. A report downloaded before
     // then looks identical to a verified one and is not, and being a file on the
     // worker's device, nothing can correct it afterwards.
-    if (isSyncing) {
-      toast.error(syncBlockMessage, { duration: 6000 });
-      return;
-    }
-
-    if (hasFailed) {
-      toast.error('Some entries failed to sync, so the report would be incomplete. Retry them from the project screen, then download.');
+    const blocked = exportBlocker();
+    if (blocked) {
+      toast.error(blocked, { duration: 6000 });
       return;
     }
 
@@ -1114,7 +1144,14 @@ const FieldWorkerReport = () => {
                     <WifiOff className="w-5 h-5 shrink-0 text-amber-500" />
                     <div className="space-y-1">
                       <p className="font-semibold">Sync Error</p>
-                      <p className="text-xs opacity-90">Some entries failed to sync. Please retry from the dashboard to ensure your report is complete.</p>
+                      <p className="text-xs opacity-90">These entries are not on the server, so the report would be incomplete.</p>
+                      <button
+                        type="button"
+                        onClick={() => void retrySync()}
+                        className="mt-1 text-xs font-semibold underline underline-offset-2 hover:opacity-80 touch-target px-0"
+                      >
+                        Retry sync
+                      </button>
                     </div>
                   </div>
                 )}
@@ -1131,7 +1168,7 @@ const FieldWorkerReport = () => {
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={downloadDailyDocx}
+                  onClick={guardExport(downloadDailyDocx)}
                   disabled={!!generating || submissions.length === 0}
                   className="w-full h-12 text-base"
                 >
@@ -1143,7 +1180,7 @@ const FieldWorkerReport = () => {
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={downloadPhotosZip}
+                  onClick={guardExport(downloadPhotosZip)}
                   disabled={!!generating}
                   className="w-full h-12 text-base border-primary/50 text-primary hover:bg-primary/5 hover:text-primary"
                 >
@@ -1169,7 +1206,14 @@ const FieldWorkerReport = () => {
                     <WifiOff className="w-5 h-5 shrink-0 text-amber-500" />
                     <div className="space-y-1">
                       <p className="font-semibold">Sync Issue</p>
-                      <p className="text-xs opacity-90">Some weekly entries failed to sync. Please ensure a stable connection to complete the report.</p>
+                      <p className="text-xs opacity-90">These entries are not on the server, so the report would be incomplete.</p>
+                      <button
+                        type="button"
+                        onClick={() => void retrySync()}
+                        className="mt-1 text-xs font-semibold underline underline-offset-2 hover:opacity-80 touch-target px-0"
+                      >
+                        Retry sync
+                      </button>
                     </div>
                   </div>
                 )}
@@ -1186,7 +1230,7 @@ const FieldWorkerReport = () => {
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={downloadWeeklyPptx}
+                  onClick={guardExport(downloadWeeklyPptx)}
                   disabled={!!generating || submissions.length === 0}
                   className="w-full h-12 text-base"
                 >
@@ -1197,7 +1241,7 @@ const FieldWorkerReport = () => {
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={downloadPhotosZip}
+                  onClick={guardExport(downloadPhotosZip)}
                   disabled={!!generating}
                   className="w-full h-12 text-base border-primary/50 text-primary hover:bg-primary/5 hover:text-primary"
                 >
@@ -1209,7 +1253,7 @@ const FieldWorkerReport = () => {
 
             <Button
               variant="outline"
-              onClick={() => setSharePreviewOpen(true)}
+              onClick={guardExport(() => setSharePreviewOpen(true))}
               disabled={!!generating}
               className="w-full h-12 text-base"
             >
@@ -1302,7 +1346,7 @@ const FieldWorkerReport = () => {
 
               <DialogFooter>
                 <Button
-                  onClick={shareViaWhatsApp}
+                  onClick={guardExport(shareViaWhatsApp)}
                   disabled={generating === 'share'}
                   className="w-full sm:w-auto"
                 >
