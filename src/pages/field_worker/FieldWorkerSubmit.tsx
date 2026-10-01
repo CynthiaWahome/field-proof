@@ -17,7 +17,7 @@ import { reverseGeocode } from '@/hooks/use-reverse-geocode';
 import { logger } from '@/lib/logger';
 import { GPS_ACCURACY_WARN_M } from '@/lib/constants';
 // Aliased: `Camera` is already the lucide icon in this file.
-import { Camera as NativeCamera, CameraResultType, CameraSource } from '@capacitor/camera';
+import { Camera as NativeCamera, CameraDirection } from '@capacitor/camera';
 import { Geolocation } from '@capacitor/geolocation';
 import { Capacitor } from '@capacitor/core';
 
@@ -278,12 +278,21 @@ const FieldWorkerSubmit = () => {
    */
   const capturePhoto = async (type: 'before' | 'after') => {
     try {
-      const photo = await NativeCamera.getPhoto({
-        source: CameraSource.Camera,
-        resultType: CameraResultType.Uri,
+      // takePhoto, not getPhoto. getPhoto is deprecated in @capacitor/camera 8,
+      // and it took a `source` that could be the gallery -- this one only ever
+      // opens the camera, so the guarantee is in the API rather than in an
+      // argument someone could change later.
+      //
+      // cameraDirection is documented iOS and Web only. Android delegates to
+      // the system camera app, which opens on whichever lens it used last, and
+      // the plugin exposes nothing to override that. Declared anyway so the
+      // intent is recorded and iOS behaves when it is added.
+      const photo = await NativeCamera.takePhoto({
+        cameraDirection: CameraDirection.Rear,
         saveToGallery: false,
         quality: 90,
-        allowEditing: false,
+        editable: 'no',
+        correctOrientation: true,
       });
 
       if (!photo.webPath) {
@@ -291,15 +300,16 @@ const FieldWorkerSubmit = () => {
         return;
       }
 
-      // getPhoto hands back a URI, and the rest of this screen (validatePhoto,
+      // takePhoto hands back a URI, and the rest of this screen (validatePhoto,
       // compressPhoto, hashBlob) is built around a File. Convert once here so
       // both paths converge on the same handler and the hash stays comparable.
       const res = await fetch(photo.webPath);
       const blob = await res.blob();
-      const ext = photo.format || 'jpeg';
-      const file = new File([blob], `${type}-${Date.now()}.${ext}`, {
-        type: blob.type || `image/${ext}`,
-      });
+      // MediaResult carries no `format`, unlike the Photo that getPhoto
+      // returned, so the extension comes off the blob's own MIME type.
+      const mime = blob.type || 'image/jpeg';
+      const ext = mime.split('/')[1]?.split('+')[0] || 'jpeg';
+      const file = new File([blob], `${type}-${Date.now()}.${ext}`, { type: mime });
 
       await handlePhoto(file, type);
     } catch (err) {
