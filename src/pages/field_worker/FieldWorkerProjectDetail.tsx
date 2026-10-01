@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -225,18 +225,37 @@ const FieldWorkerProjectDetail = () => {
     [filteredSubmissions, subPage]
   );
 
+  // mapOfflineSubmissionToUI calls URL.createObjectURL for every local photo on
+  // every load, so each load mints a fresh set of blob: URLs for the same
+  // images. Tracking only the current array would leak every previous set until
+  // the document unloaded. This holds the URLs this screen owns and releases the
+  // ones the new array no longer references.
+  //
+  // Effects run after commit, so by the time this compares sets the new URLs are
+  // already rendered and the retired ones are referenced by nothing.
+  const ownedBlobUrlsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const live = new Set<string>();
+    for (const s of allSubmissions) {
+      if (s.before_photo_url?.startsWith('blob:')) live.add(s.before_photo_url);
+      if (s.after_photo_url?.startsWith('blob:')) live.add(s.after_photo_url);
+    }
+    for (const url of ownedBlobUrlsRef.current) {
+      if (!live.has(url)) URL.revokeObjectURL(url);
+    }
+    ownedBlobUrlsRef.current = live;
+  }, [allSubmissions]);
+
   useEffect(() => {
     loadData();
     const unsub = onSyncChange(loadData);
-    return () => { 
+    return () => {
       unsub();
-      // Cleanup blob URLs to prevent memory leaks
-      allSubmissions.forEach(s => {
-        if (s.before_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.before_photo_url);
-        if (s.after_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.after_photo_url);
-      });
+      // Every URL this screen still owns, released on the way out.
+      for (const url of ownedBlobUrlsRef.current) URL.revokeObjectURL(url);
+      ownedBlobUrlsRef.current.clear();
     };
-  }, [loadData, allSubmissions]);
+  }, [loadData]);
 
   const handleDeleteLocal = async (localId: number) => {
     try {
