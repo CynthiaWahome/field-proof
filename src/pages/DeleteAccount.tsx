@@ -170,6 +170,16 @@ const DeleteAccount = () => {
             {EVIDENCE_RETENTION_YEARS} years.
           </p>
           <p>
+            <span className="font-medium text-foreground">
+              If you work independently and your submissions are not linked to
+              any organisation, none of this applies.
+            </span>{" "}
+            There is no third party with a claim on that evidence, so everything
+            is deleted with your account, including the submissions themselves.
+            Say so in your email and we will confirm which case you are in
+            before acting.
+          </p>
+          <p>
             If you believe a specific record should be removed, say so in your
             email and we will assess it against the obligations above.
           </p>

@@ -134,7 +134,9 @@ const Privacy = () => {
             is inaccurate, a correction is recorded as a new entry alongside the original rather
             than replacing it. Deletion requests for evidence may be limited where your
             organisation has a legitimate need to retain it; in that case, please direct your
-            request to them.
+            request to them. If you work independently and your submissions are not linked to
+            any organisation, no such limit applies and your evidence is deleted with your
+            account.
           </p>
           <p>
             To request deletion of your account, follow the steps on the{" "}
