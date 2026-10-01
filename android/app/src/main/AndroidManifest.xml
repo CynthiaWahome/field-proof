@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!--
-      allowBackup="false" deliberately. The offline queue holds evidence --
+      allowBackup="false" deliberately. The offline queue holds evidence -
       photos, GPS fixes and shop details that have not synced yet. With backup
       enabled that queue is eligible for Android cloud backup and device-to-device
       transfer, which moves unsynced evidence onto a Google account and onto a new
