@@ -99,9 +99,19 @@ android {
     }
     buildTypes {
         release {
-            // Without this, `bundleRelease` emits an unsigned bundle and Play
-            // rejects the upload with no explanation of which half is missing.
-            signingConfig signingConfigs.release
+            // Attached only when the credentials exist. signingConfigs.release
+            // is declared unconditionally but left empty without
+            // keystore.properties, and pointing a buildType at an empty signing
+            // config makes :app:signReleaseBundle throw a bare
+            // NullPointerException with no message -- which says nothing about
+            // a missing keystore.
+            //
+            // Without credentials the bundle builds unsigned, which is right
+            // for CI and for checking the build compiles. The check below makes
+            // sure an unsigned one is never mistaken for a releasable one.
+            if (keystorePropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -142,4 +152,20 @@ try {
 // visible inside the bundle.
 tasks.register("printVersionCode") {
     doLast { println "versionCode=" + android.defaultConfig.versionCode }
+}
+
+// An unsigned bundle is a valid build artefact and a useless upload: Play
+// rejects it, and the rejection talks about signing rather than about the file
+// that is missing. Saying so at the end of the build puts the cause next to the
+// moment it was produced.
+tasks.whenTaskAdded { task ->
+    if (task.name == "bundleRelease" && !rootProject.file("keystore.properties").exists()) {
+        task.doLast {
+            logger.warn("")
+            logger.warn("  WARNING: this bundle is UNSIGNED and Play will reject it.")
+            logger.warn("  android/keystore.properties was not found.")
+            logger.warn("  Copy android/keystore.properties.example, fill it in, and rebuild.")
+            logger.warn("")
+        }
+    }
 }
