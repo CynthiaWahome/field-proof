@@ -98,7 +98,9 @@ const DeleteAccount = () => {
             <li>
               Your account is deleted within{" "}
               <span className="font-medium text-foreground">{RESPONSE_DAYS} days</span>{" "}
-              of a verified request. We email you when it is done.
+              of a verified request, and we email you when it is done. Requests
+              are handled by a person rather than automatically, which is why
+              this is a request rather than a button.
             </li>
           </ol>
 
