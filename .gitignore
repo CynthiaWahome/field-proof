@@ -38,3 +38,16 @@ supabase/.branches
 
 # Vercel
 .vercel
+
+# Android build output.
+#
+# android/.gitignore covers these, but it only exists on branches that carry the
+# android/ folder. On any other branch those paths are untracked AND unignored,
+# so a `git add -A` after a local Capacitor build silently stages ~585 files,
+# including a 5MB debug APK. Ignoring them here means it cannot happen whichever
+# branch is checked out.
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/
+android/local.properties

@@ -1,6 +1,14 @@
 FieldProof — Site Stamp
 
-Font: Manrope Bold (700). Font files and SIL Open Font License included.
+Font: Manrope Bold (700) for the wordmark. Manrope is also the UI typeface,
+self-hosted from public/fonts and declared in tailwind.config.ts -- nothing is
+fetched from fonts.googleapis.com. Space Mono is kept for coordinates and
+measurements, where equal digit widths and clearly distinct 0/O and 1/l matter
+more than matching the brand.
+
+Licences travel with the files: public/fonts/OFL-Manrope.txt and
+public/fonts/OFL-SpaceMono.txt. The SIL Open Font License requires this, and it
+is the condition under which the fonts may ship inside the app at all.
 Colours: forest #153F35; amber #F4B544; dark background #102A23; white #FFFFFF.
 
 icon.png: 1024 x 1024, RGB, fully opaque square. No pre-rounded corners.

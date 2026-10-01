@@ -14,39 +14,39 @@ export default {
   	},
   	extend: {
   		fontFamily: {
-  			sans: [
-  				'Space Grotesk',
-  				'ui-sans-serif',
-  				'system-ui',
-  				'-apple-system',
-  				'BlinkMacSystemFont',
-  				'Segoe UI',
-  				'Roboto',
-  				'Helvetica Neue',
-  				'Arial',
-  				'Noto Sans',
-  				'sans-serif'
-  			],
-  			serif: [
-  				'Lora',
-  				'ui-serif',
-  				'Georgia',
-  				'Cambria',
-  				'Times New Roman',
-  				'Times',
-  				'serif'
-  			],
-  			mono: [
-  				'Space Mono',
-  				'ui-monospace',
-  				'SFMono-Regular',
-  				'Menlo',
-  				'Monaco',
-  				'Consolas',
-  				'Liberation Mono',
-  				'Courier New',
-  				'monospace'
-  			]
+  			// Manrope is the brand typeface (see src/assets/brand/BRAND.md) and is now
+			// the UI typeface too, self-hosted from public/fonts. It replaces Space
+			// Grotesk, which had been rendering the whole app from here while
+			// src/index.css separately claimed Inter -- a variable nothing read.
+			sans: [
+				'Manrope',
+				'ui-sans-serif',
+				'system-ui',
+				'-apple-system',
+				'BlinkMacSystemFont',
+				'Segoe UI',
+				'Roboto',
+				'Helvetica Neue',
+				'Arial',
+				'Noto Sans',
+				'sans-serif'
+			],
+			// Kept, and kept deliberately. Coordinates and measurements are the one
+			// place in this app where misreading a character does real damage --
+			// 36.8219 against 36.82l9 breaks an audit trail. A monospace face is
+			// built for exactly that: equal digit widths so columns align, and
+			// aggressively distinguished 0/O and 1/l/I.
+			mono: [
+				'Space Mono',
+				'ui-monospace',
+				'SFMono-Regular',
+				'Menlo',
+				'Monaco',
+				'Consolas',
+				'Liberation Mono',
+				'Courier New',
+				'monospace'
+			]
   		},
   		colors: {
   			border: 'hsl(var(--border))',
