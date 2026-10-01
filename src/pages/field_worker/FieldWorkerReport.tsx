@@ -191,26 +191,34 @@ const FieldWorkerReport = () => {
     return `${format(weekStart, 'PP')} — ${format(weekEnd, 'PP')}`;
   }, [tab, dailyDate, weekStart, weekEnd]);
 
-  // Same reason as the ref in FieldWorkerProjectDetail: cleanup needs the current
-  // submissions, but having them as a dependency means every load tears this
-  // effect down and runs the cleanup. That resubscribes to onSyncChange on every
-  // load, and worse, revokes blob URLs that the rows about to render are still
-  // using -- so an offline photo preview can blank out mid-session.
-  const submissionsRef = useRef(submissions);
+  // mapOfflineSubmissionToUI calls URL.createObjectURL for every local photo on
+  // every load, so each load mints a fresh set of blob: URLs for the same
+  // images. Tracking only the current array would leak every previous set until
+  // the document unloaded. This holds the URLs this screen owns and releases the
+  // ones the new array no longer references.
+  //
+  // Effects run after commit, so by the time this compares sets the new URLs are
+  // already rendered and the retired ones are referenced by nothing.
+  const ownedBlobUrlsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    submissionsRef.current = submissions;
+    const live = new Set<string>();
+    for (const s of submissions) {
+      if (s.before_photo_url?.startsWith('blob:')) live.add(s.before_photo_url);
+      if (s.after_photo_url?.startsWith('blob:')) live.add(s.after_photo_url);
+    }
+    for (const url of ownedBlobUrlsRef.current) {
+      if (!live.has(url)) URL.revokeObjectURL(url);
+    }
+    ownedBlobUrlsRef.current = live;
   }, [submissions]);
 
   useEffect(() => {
     const unsub = onSyncChange(() => setRefreshKey((prev) => prev + 1));
     return () => {
       unsub();
-      // Revoke blob URLs so the previews do not leak. Safe here because this
-      // only runs when the screen is actually going away.
-      submissionsRef.current.forEach(s => {
-        if (s.before_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.before_photo_url);
-        if (s.after_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.after_photo_url);
-      });
+      // Every URL this screen still owns, released on the way out.
+      for (const url of ownedBlobUrlsRef.current) URL.revokeObjectURL(url);
+      ownedBlobUrlsRef.current.clear();
     };
   }, []);
 

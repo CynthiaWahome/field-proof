@@ -225,19 +225,25 @@ const FieldWorkerProjectDetail = () => {
     [filteredSubmissions, subPage]
   );
 
-  // The cleanup below needs the latest submissions to revoke their blob URLs,
-  // but reading them through a dependency is what caused the loop this replaces:
-  // loadData sets allSubmissions to a fresh array, a fresh array is a new
-  // reference even when the rows are identical, the dependency therefore changes
-  // on every load, and the effect re-runs and loads again. A device session
-  // logged 209 identical requests to each of two endpoints in about a minute,
-  // roughly 3 per second, still going when the log ended. Every response was
-  // 200, so nothing surfaced as an error.
+  // mapOfflineSubmissionToUI calls URL.createObjectURL for every local photo on
+  // every load, so each load mints a fresh set of blob: URLs for the same
+  // images. Tracking only the current array would leak every previous set until
+  // the document unloaded. This holds the URLs this screen owns and releases the
+  // ones the new array no longer references.
   //
-  // A ref carries the current value into cleanup without being a dependency.
-  const submissionsRef = useRef(allSubmissions);
+  // Effects run after commit, so by the time this compares sets the new URLs are
+  // already rendered and the retired ones are referenced by nothing.
+  const ownedBlobUrlsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    submissionsRef.current = allSubmissions;
+    const live = new Set<string>();
+    for (const s of allSubmissions) {
+      if (s.before_photo_url?.startsWith('blob:')) live.add(s.before_photo_url);
+      if (s.after_photo_url?.startsWith('blob:')) live.add(s.after_photo_url);
+    }
+    for (const url of ownedBlobUrlsRef.current) {
+      if (!live.has(url)) URL.revokeObjectURL(url);
+    }
+    ownedBlobUrlsRef.current = live;
   }, [allSubmissions]);
 
   useEffect(() => {
@@ -245,11 +251,9 @@ const FieldWorkerProjectDetail = () => {
     const unsub = onSyncChange(loadData);
     return () => {
       unsub();
-      // Revoke blob URLs so the previews do not leak.
-      submissionsRef.current.forEach(s => {
-        if (s.before_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.before_photo_url);
-        if (s.after_photo_url?.startsWith('blob:')) URL.revokeObjectURL(s.after_photo_url);
-      });
+      // Every URL this screen still owns, released on the way out.
+      for (const url of ownedBlobUrlsRef.current) URL.revokeObjectURL(url);
+      ownedBlobUrlsRef.current.clear();
     };
   }, [loadData]);
 
