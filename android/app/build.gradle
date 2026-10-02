@@ -26,7 +26,7 @@ if (keystorePropertiesFile.exists()) {
 // duplicate version rather than anything pointing at the real cause.
 static int resolveVersionCode() {
     // Bump this by hand for a local release build.
-    final int LOCAL_DEFAULT = 1
+    final int LOCAL_DEFAULT = 2
 
     def raw = System.getenv("CI_BUILD_NUMBER")
     if (raw == null) {
@@ -97,6 +97,14 @@ android {
             }
         }
     }
+    // APK filenames. outputFileName only affects APKs -- AGP ignores it for
+    // bundles, which is why the aab is renamed separately below.
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            outputFileName = "fieldproof-${variant.versionName}-${variant.versionCode}-${variant.buildType.name}.apk"
+        }
+    }
+
     buildTypes {
         release {
             // Attached only when the credentials exist. signingConfigs.release
@@ -166,6 +174,31 @@ tasks.whenTaskAdded { task ->
             logger.warn("  android/keystore.properties was not found.")
             logger.warn("  Copy android/keystore.properties.example, fill it in, and rebuild.")
             logger.warn("")
+        }
+    }
+}
+
+// Every bundle build produces app-release.aab regardless of version, so a
+// folder of uploads is indistinguishable and "which build did I send to Play?"
+// becomes guesswork. AGP offers no setting for this -- outputFileName covers
+// APKs only -- so the file is copied to a self-describing name after the build.
+//
+// A copy rather than a move: the original path is what AGP's own tasks and the
+// Android Studio UI expect to find, and breaking that to save a duplicate is a
+// poor trade.
+tasks.whenTaskAdded { task ->
+    if (task.name == "bundleRelease") {
+        task.doLast {
+            def dir = file("${buildDir}/outputs/bundle/release")
+            def built = new File(dir, "app-release.aab")
+            if (built.exists()) {
+                def named = new File(dir, "fieldproof-${android.defaultConfig.versionName}-${android.defaultConfig.versionCode}.aab")
+                named.bytes = built.bytes
+                logger.lifecycle("")
+                logger.lifecycle("  Upload this file:")
+                logger.lifecycle("    ${named.path}")
+                logger.lifecycle("")
+            }
         }
     }
 }
