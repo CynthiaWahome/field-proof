@@ -1,0 +1,189 @@
+name: "Release 3: Publish (called by the approval workflow only)"
+
+# This workflow has exactly ONE trigger: workflow_call.
+#
+# That is the lock on the door. A workflow_call-only workflow cannot be
+# started by a push, a pull request, the "Run workflow" button or the API.
+# It runs only when another workflow calls it, and the only caller is
+# release-approve.yml, after it has checked that a different, named person
+# approved the request.
+#
+# Do not add another trigger here, not even for a quick test. A second
+# trigger is a second door that skips the approval. The "Guard the publish
+# trigger" step in ci.yml fails the build if one appears.
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: "Which app to publish (must be listed in release.config.json)"
+        required: true
+        type: string
+      track:
+        description: "Store track to publish to"
+        required: true
+        type: string
+      requested_by:
+        description: "GitHub login that requested the release"
+        required: true
+        type: string
+      approved_by:
+        description: "GitHub login that approved the release"
+        required: true
+        type: string
+      request_url:
+        description: "Link to the approved release-request pull request"
+        required: true
+        type: string
+      head_sha:
+        description: "Head SHA at time of approval (must match PR head)"
+        required: true
+        type: string
+    outputs:
+      upload_reached:
+        description: "false until the store upload starts, then true. An empty value means unknown, and unknown must not be re-run."
+        value: ${{ jobs.publish.outputs.upload_reached }}
+
+# One publish per app at a time. A second approved request for the same app
+# waits instead of cancelling the first.
+concurrency:
+  group: publish-${{ inputs.app }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  publish:
+    name: "Publish ${{ inputs.app }} to ${{ inputs.track }}"
+    outputs:
+      upload_reached: ${{ steps.upload_marker.outputs.upload_reached || steps.upload_pending.outputs.upload_reached }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # First step, so it is delivered even if a later step fails. Retrying a
+      # failed publish needs this explicit "false": if the runner is lost, the
+      # output is missing, and a missing value is treated as unknown.
+      - name: Record that the upload has not started
+        id: upload_pending
+        run: echo "upload_reached=false" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the approved commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # Build exactly what was approved, not whatever the default ref
+          # resolves to. This is the "bind approval to the head SHA" half;
+          # the guard step below refuses if the PR has moved.
+          ref: ${{ inputs.head_sha }}
+
+      # Guard (SPEC.md, Approve rule 15): head unchanged, request open, history
+      # clean. Needed because a rerun of failed jobs skips the approval check.
+      - name: Verify the request is unchanged and still open
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          APPROVED_HEAD_SHA: ${{ inputs.head_sha }}
+        run: |
+          block() { echo "::error::$1 Publish blocked."; exit 1; }
+          pr_json="$(gh api "repos/$REPO/pulls/$PR_NUMBER")" || block "The pull request could not be read."
+          current_head="$(jq -r '.head.sha' <<< "$pr_json")"
+          pr_state="$(jq -r '.state' <<< "$pr_json")"
+          [[ "$current_head" == "$APPROVED_HEAD_SHA" ]] \
+            || block "PR head SHA changed since approval (approved at $APPROVED_HEAD_SHA, now $current_head)."
+          [[ "$pr_state" == "open" ]] || block "The request is $pr_state, not open."
+          events="$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/events" --jq '.[].event')" \
+            || block "The pull request history could not be read."
+          bad="$(grep -E '^(head_ref_force_pushed|head_ref_restored|reopened|closed)$' <<< "$events" | sort -u | paste -sd, - || true)"
+          [[ -z "$bad" ]] || block "The request history shows: $bad."
+          echo "Request unchanged, open and clean ($APPROVED_HEAD_SHA). Safe to publish."
+
+      - name: Setup Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Inputs are handed to the shell as environment variables. They are
+      # never pasted into the script text, so a crafted value cannot become
+      # a command.
+      - name: Check the request against the release config
+        env:
+          APP: ${{ inputs.app }}
+          TRACK: ${{ inputs.track }}
+        run: |
+          jq -e --arg app "$APP" '.apps | index($app)' release.config.json > /dev/null \
+            || { echo "::error::Unknown app: $APP"; exit 1; }
+          jq -e --arg track "$TRACK" '.tracks | index($track)' release.config.json > /dev/null \
+            || { echo "::error::Unknown track: $TRACK"; exit 1; }
+
+      # Dry-run step: the normal web build (Vite). It makes no Android bundle
+      # and uses no credentials. A later change replaces it with the Android
+      # build.
+      - name: Build
+        run: npm run build
+
+      - name: Keep the built artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "${{ inputs.app }}-${{ inputs.track }}-${{ github.sha }}"
+          path: dist/
+          retention-days: 14
+
+      # Same guard again: someone may close the request while the build runs.
+      - name: Verify again right before publishing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          APPROVED_HEAD_SHA: ${{ inputs.head_sha }}
+        run: |
+          block() { echo "::error::$1 Publish blocked."; exit 1; }
+          pr_json="$(gh api "repos/$REPO/pulls/$PR_NUMBER")" || block "The pull request could not be read."
+          current_head="$(jq -r '.head.sha' <<< "$pr_json")"
+          pr_state="$(jq -r '.state' <<< "$pr_json")"
+          [[ "$current_head" == "$APPROVED_HEAD_SHA" ]] \
+            || block "PR head SHA changed since approval (approved at $APPROVED_HEAD_SHA, now $current_head)."
+          [[ "$pr_state" == "open" ]] || block "The request is $pr_state, not open."
+          events="$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/events" --jq '.[].event')" \
+            || block "The pull request history could not be read."
+          bad="$(grep -E '^(head_ref_force_pushed|head_ref_restored|reopened|closed)$' <<< "$events" | sort -u | paste -sd, - || true)"
+          [[ -z "$bad" ]] || block "The request history shows: $bad."
+          echo "Request unchanged, open and clean ($APPROVED_HEAD_SHA). Safe to publish."
+
+      # Set just before the upload. If the job fails from here on, the store may
+      # have received the release, so the approval workflow closes the request
+      # instead of leaving it open for a re-run (SPEC.md, After Publish).
+      - name: Mark that the upload is about to start
+        id: upload_marker
+        run: echo "upload_reached=true" >> "$GITHUB_OUTPUT"
+
+      # DRY RUN. Replace this step with your real store upload. This is the
+      # only place in the repository where store or signing credentials
+      # should ever be referenced.
+      # KEEP THIS THE LAST STEP. If a step after a real upload fails, the request
+      # stays open and a re-run would upload again (SPEC.md, After Publish).
+      - name: Publish (dry run)
+        env:
+          APP: ${{ inputs.app }}
+          TRACK: ${{ inputs.track }}
+          REQUESTED_BY: ${{ inputs.requested_by }}
+          APPROVED_BY: ${{ inputs.approved_by }}
+          REQUEST_URL: ${{ inputs.request_url }}
+        run: |
+          {
+            echo "## Dry-run publish"
+            echo ""
+            echo "- App: \`$APP\`"
+            echo "- Track: \`$TRACK\`"
+            echo "- Requested by: @$REQUESTED_BY"
+            echo "- Approved by: @$APPROVED_BY"
+            echo "- Request: $REQUEST_URL"
+            echo "- Artifact: \`dist/\` (web build only, no Android bundle)"
+            echo ""
+            echo "Nothing was uploaded. Replace this step with your store upload."
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls dist | head -20
