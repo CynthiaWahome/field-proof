@@ -123,7 +123,14 @@ jobs:
       # Dry-run step: the normal web build (Vite). It makes no Android bundle
       # and uses no credentials. A later change replaces it with the Android
       # build.
+      #
+      # vite.config.ts refuses to build without Supabase settings, and this job
+      # has none on purpose: a dry run's output is thrown away. The same flag
+      # does the same job in pr-checks.yml. Remove it when this step becomes the
+      # real build, which must fail without its configuration.
       - name: Build
+        env:
+          ALLOW_UNCONFIGURED_BUILD: "true"
         run: npm run build
 
       - name: Keep the built artifact
