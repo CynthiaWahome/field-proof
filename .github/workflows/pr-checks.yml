@@ -33,6 +33,11 @@ jobs:
       - name: Guard the publish trigger
         run: scripts/check-publish-trigger.sh
 
+      # Tests for the guard above, so it cannot quietly start accepting a
+      # trigger it should refuse (a quoted key was once missed).
+      - name: Test the trigger guard
+        run: scripts/test-publish-trigger.sh
+
       # `npm ci` rather than `npm install` on purpose. `ci` refuses to run when
       # package.json and package-lock.json disagree, instead of silently
       # reconciling them. That exact drift (lockfile said vite 8, manifest said
