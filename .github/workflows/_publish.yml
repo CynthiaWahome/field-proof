@@ -132,7 +132,18 @@ jobs:
           TRACK: ${{ inputs.track }}
         run: |
           set -euo pipefail
-          highest="$(node scripts/play-lookup/get-play-version-code.mjs "$PACKAGE_NAME" "$TRACK")"
+          # The script prints every track, release and release note as
+          # "[diagnostic]" lines on stderr. This log is public, so those lines
+          # are dropped and only errors and warnings are shown. stderr goes to a
+          # file first, then is filtered, so no line is lost when the step ends.
+          errfile="$RUNNER_TEMP/play-lookup.err"
+          status=0
+          highest="$(node scripts/play-lookup/get-play-version-code.mjs "$PACKAGE_NAME" "$TRACK" 2> "$errfile")" || status=$?
+          grep -v '^\[diagnostic\]' "$errfile" >&2 || true
+          if (( status != 0 )); then
+            echo "::error::The Play lookup failed (exit code $status)."
+            exit 1
+          fi
           if ! [[ "$highest" =~ ^[0-9]+$ ]]; then
             echo "::error::The lookup did not print a whole number."
             exit 1
