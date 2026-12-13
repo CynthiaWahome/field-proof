@@ -1,0 +1,8 @@
+{
+  "name": "play-lookup",
+  "private": true,
+  "type": "module",
+  "description": "Read-only lookup of the highest versionCode Google Play has for this app. Kept apart from the app's own dependencies on purpose: googleapis is large, and this runs next to the Play service account key.",
+  "engines": { "node": ">=22" },
+  "dependencies": { "googleapis": "191.0.0" }
+}

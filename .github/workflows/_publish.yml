@@ -113,6 +113,40 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Read-only lookup of the highest versionCode Google Play already has.
+      # Google Play rejects a version code it has seen before, so the next build
+      # takes Play's own number plus one instead of a counter that can drift.
+      #
+      # The helper has its own pinned lockfile and is installed without running
+      # any install scripts, apart from the app's dependencies, because it runs
+      # next to the Play service account key. That key is only passed to the
+      # lookup step below, never to the install or the build.
+      - name: Install the Play lookup helper
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix scripts/play-lookup
+
+      - name: Look up the highest Play versionCode
+        id: play_lookup
+        env:
+          PLAY_PUBLISHER_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_PUBLISHER_SERVICE_ACCOUNT_JSON }}
+          PACKAGE_NAME: com.wamzii.fieldproof
+          TRACK: ${{ inputs.track }}
+        run: |
+          set -euo pipefail
+          highest="$(node scripts/play-lookup/get-play-version-code.mjs "$PACKAGE_NAME" "$TRACK")"
+          if ! [[ "$highest" =~ ^[0-9]+$ ]]; then
+            echo "::error::The lookup did not print a whole number."
+            exit 1
+          fi
+          next=$((highest + 1))
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          echo "Highest versionCode on Google Play: $highest. This build will use $next."
+          {
+            echo "### Google Play version code"
+            echo ""
+            echo "- Highest on Play: \`$highest\`"
+            echo "- This build uses: \`$next\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # @capacitor/camera needs Java 21 to compile the Android project.
       - name: Setup Java 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -149,13 +183,13 @@ jobs:
       - name: Sync the web build into the Android project
         run: npx cap sync android
 
-      # CI_BUILD_NUMBER is read by android/app/build.gradle. 1 is a placeholder
-      # for this dry run only; the real number will come from Google Play.
+      # CI_BUILD_NUMBER is read by android/app/build.gradle. It is the highest
+      # version code on Google Play plus one (the lookup above).
       # Free disk is reported before and after, to show whether a cleanup step
       # is ever needed.
       - name: Build the Android bundle (unsigned)
         env:
-          CI_BUILD_NUMBER: "1"
+          CI_BUILD_NUMBER: ${{ steps.play_lookup.outputs.next }}
         run: |
           set -euo pipefail
           free_gib() { df --output=avail -k / | tail -1 | awk '{printf "%.1f", $1/1024/1024}'; }
