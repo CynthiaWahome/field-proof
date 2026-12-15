@@ -33,9 +33,10 @@ function isAlreadyDisplayable(value: string): boolean {
 const signedCache = new Map<string, { url: string; expiresAt: number }>();
 
 /**
- * Bumped every time the cache is cleared. A signing request that was already
- * in flight when sign-out cleared the cache captured the old generation, so
- * its result must not be written back into the new session's cache.
+ * Incremented every time the cache is cleared. A signing request that was
+ * already in flight when sign-out cleared the cache captured the previous
+ * generation, so its result must not be written into the new session's
+ * cache.
  */
 let cacheGeneration = 0;
 

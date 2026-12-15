@@ -1,30 +1,34 @@
 /**
  * @vitest-environment node
  *
- * Supabase Local Integration Tests — T1-T4 + P1-P4
+ * Supabase local integration tests for the database access rules and the
+ * photo upload Edge Function.
  *
- * GATING: This suite only runs when BOTH env vars are present:
+ * Gating: this suite runs only when both environment variables are present:
  *   - SUPABASE_INTEGRATION_TEST=1
- *   - SUPABASE_STATUS_JSON=/path/to/supabase-status.json (output of `npx supabase status -o json`)
+ *   - SUPABASE_STATUS_JSON=/path/to/supabase-status.json (the output of `npx supabase status -o json`)
  *
- * DEFAULT `npm test` SKIPS THIS SUITE (no stack needed, no env vars).
+ * The default `npm test` command skips this suite, so no local stack is
+ * required to run the unit tests.
  *
- * LOCAL RUN (against running Colima stack):
+ * Local run, against a running local Supabase stack:
  *   STATUS_JSON=$(mktemp -t supabase-status.XXXXXX.json)
  *   npx -y supabase@latest status -o json > "$STATUS_JSON"
  *   SUPABASE_INTEGRATION_TEST=1 SUPABASE_STATUS_JSON="$STATUS_JSON" npx vitest run __tests__/supabase-rls.integration.test.ts
  *   rm -f "$STATUS_JSON"
  *
- * CI RUN (mirrors local):
+ * Continuous integration run, which mirrors the local run:
  *   npx -y supabase@latest start --exclude logflare,vector
  *   npx -y supabase@latest db reset
  *   npx -y supabase@latest status -o json > /tmp/supabase-status.json
  *   SUPABASE_INTEGRATION_TEST=1 SUPABASE_STATUS_JSON=/tmp/supabase-status.json npx vitest run __tests__/supabase-rls.integration.test.ts
  *   npx -y supabase@latest stop
  *
- * Uses Node's global fetch + FormData + Blob (Node 18+). No new deps.
- * Creates fresh throwaway users A/B per run via local Auth signup API.
- * Never prints tokens/keys (truncated uids only).
+ * The suite uses Node's global fetch, FormData, and Blob (Node 18 or
+ * later), so no new dependencies are required. It creates fresh test
+ * users A and B on each run through the local Auth sign-up API. Tokens
+ * and keys are never printed; only truncated user identifiers may appear
+ * in test output.
  */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
@@ -34,14 +38,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'node:crypto';
 
-// --- Gating: skip unless explicitly enabled + status file present ---
+// The suite is skipped unless it is explicitly enabled and a status file path is provided.
 const INTEGRATION_ENABLED = process.env.SUPABASE_INTEGRATION_TEST === '1';
 const STATUS_JSON_PATH = process.env.SUPABASE_STATUS_JSON;
 const SHOULD_RUN = INTEGRATION_ENABLED && !!STATUS_JSON_PATH;
 
 const describeOrSkip = SHOULD_RUN ? describe : describe.skip;
 
-// --- Helpers ---
+// Helpers for requests to the local Supabase stack.
 function loadStatus(): { API_URL: string; ANON_KEY: string } {
   if (!STATUS_JSON_PATH) throw new Error('SUPABASE_STATUS_JSON not set');
   const raw = readFileSync(STATUS_JSON_PATH, 'utf8');
@@ -145,8 +149,8 @@ function makeBytes(prefix: string, runId: string): Uint8Array {
   ]));
 }
 
-// --- Test Suite ---
-describeOrSkip('Supabase Local RLS + Photo Integration (T1-T4, P1-P4)', () => {
+// Integration tests for the database access rules and photo uploads.
+describeOrSkip('Supabase local access rules and photo upload integration', () => {
   let API: string;
   let ANON: string;
   let A_ID: string;
@@ -180,8 +184,8 @@ describeOrSkip('Supabase Local RLS + Photo Integration (T1-T4, P1-P4)', () => {
     afterHash = sha256(afterBytes);
   }, 60000);
 
-  // ---- P1: B uploads photo ----
-  it('P1: B JWT uploads photo -> 200, path under B uid', async () => {
+  // Worker B uploads a photo signed in as worker B.
+  it("worker B can upload a photo to a path under worker B's own folder", async () => {
     const { status, body } = await httpMultipart(
       `${API}/functions/v1/upload-photo`, ANON, B_TOK, beforeBytes, beforeHash, 'before.jpg'
     );
@@ -195,8 +199,8 @@ describeOrSkip('Supabase Local RLS + Photo Integration (T1-T4, P1-P4)', () => {
     p1Path = j.path as string;
   }, 30000);
 
-  // ---- P2: A uploads same bytes ----
-  it('P2: A JWT uploads same bytes -> 200, path under A uid, same server hash', async () => {
+  // Worker A uploads the same photo bytes signed in as worker A.
+  it("worker A can upload the same photo bytes to a path under worker A's own folder with the same server hash", async () => {
     const { status, body } = await httpMultipart(
       `${API}/functions/v1/upload-photo`, ANON, A_TOK, beforeBytes, beforeHash, 'before.jpg'
     );
@@ -209,16 +213,16 @@ describeOrSkip('Supabase Local RLS + Photo Integration (T1-T4, P1-P4)', () => {
     expect(j.hash_mismatch).toBe(false);
   }, 30000);
 
-  // ---- P3: anon upload ----
-  it('P3: anon key only upload -> 401 blocked', async () => {
+  // An upload that presents only the anonymous key, with no signed-in user.
+  it('a photo upload presenting only the anonymous key is rejected as unauthenticated', async () => {
     const { status } = await httpMultipart(
       `${API}/functions/v1/upload-photo`, ANON, ANON, beforeBytes, beforeHash, 'before.jpg'
     );
     expect(status).toBe(401);
   }, 30000);
 
-  // ---- T1: B inserts as A ----
-  it('T1: B JWT insert field_worker_id=A -> 403 code 42501', async () => {
+  // Worker B attempts to create a submission stamped with worker A's id.
+  it("a submission stamped with another worker's id is rejected when signed in as worker B", async () => {
     const { status, body } = await httpJson(
       'POST', `${API}/rest/v1/submissions`, ANON, B_TOK,
       { field_worker_id: A_ID, status: 'pending', shop_name: 'RLS test T1' },
@@ -229,8 +233,8 @@ describeOrSkip('Supabase Local RLS + Photo Integration (T1-T4, P1-P4)', () => {
     expect(j.code).toBe('42501');
   }, 30000);
 
-  // ---- T2: A inserts as A ----
-  it('T2: A JWT insert own -> 201 with returned row', async () => {
+  // Worker A creates a submission stamped with worker A's own id.
+  it("worker A can create a submission stamped with the signed-in worker's own id", async () => {
     const { status, body } = await httpJson(
       'POST', `${API}/rest/v1/submissions`, ANON, A_TOK,
       { field_worker_id: A_ID, status: 'pending', shop_name: 'RLS test T2' },
@@ -245,8 +249,8 @@ describeOrSkip('Supabase Local RLS + Photo Integration (T1-T4, P1-P4)', () => {
     expect(arr[0].status).toBe('pending');
   }, 30000);
 
-  // ---- T3: B inserts as B ----
-  it('T3: B JWT insert own -> 201 with returned row', async () => {
+  // Worker B creates a submission stamped with worker B's own id.
+  it("worker B can create a submission stamped with the signed-in worker's own id", async () => {
     const { status, body } = await httpJson(
       'POST', `${API}/rest/v1/submissions`, ANON, B_TOK,
       { field_worker_id: B_ID, status: 'pending', shop_name: 'RLS test T3' },
@@ -261,8 +265,8 @@ describeOrSkip('Supabase Local RLS + Photo Integration (T1-T4, P1-P4)', () => {
     expect(arr[0].status).toBe('pending');
   }, 30000);
 
-  // ---- T4: anon inserts ----
-  it('T4: anon key only insert -> 401 blocked', async () => {
+  // A submission that presents only the anonymous key, with no signed-in user.
+  it('a submission presenting only the anonymous key is rejected as unauthenticated', async () => {
     const { status } = await httpJson(
       'POST', `${API}/rest/v1/submissions`, ANON, ANON,
       { field_worker_id: A_ID, status: 'pending', shop_name: 'RLS test T4' },
@@ -271,8 +275,8 @@ describeOrSkip('Supabase Local RLS + Photo Integration (T1-T4, P1-P4)', () => {
     expect(status).toBe(401);
   }, 30000);
 
-  // ---- P4: B inserts as A with P1 photo path ----
-  it('P4: B JWT insert field_worker_id=A with P1 photo path -> 403 code 42501', async () => {
+  // Worker B attempts to create a submission stamped with worker A's id that references the photo path uploaded earlier in this suite.
+  it("a submission stamped with another worker's id is rejected even when it references a valid uploaded photo path", async () => {
     const { status, body } = await httpJson(
       'POST', `${API}/rest/v1/submissions`, ANON, B_TOK,
       {

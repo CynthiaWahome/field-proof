@@ -199,9 +199,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted.current) return;
 
-      // A sign-out delivered here (token revoked, another tab, expiry handling
-      // in the client) must clear URLs minted under the previous session even
-      // when it did not come through the explicit signOut() below.
+      // A sign-out delivered through this handler, for example when a
+      // token is revoked or a sign-out occurs in another tab, must clear
+      // URLs minted under the previous session even when it did not come
+      // through the explicit signOut() function below.
       if (event === 'SIGNED_OUT') {
         clearSignedUrlCache();
       }

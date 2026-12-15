@@ -102,20 +102,23 @@ async function assertStillOwner(expectedUserId: string) {
 }
 
 /**
- * Sync one row for `expectedUserId`.
+ * Synchronizes one row for `expectedUserId`.
  *
- * Returns true when the sync was aborted because the signed-in worker
- * changed mid-row (the caller must stop the loop); false when the row
- * reached a normal synced/failed outcome.
+ * It returns true when synchronization was aborted because the signed-in
+ * worker changed during the row, in which case the caller must stop the
+ * loop. It returns false when the row reached a normal synced or failed
+ * outcome.
  */
 async function syncSubmission(item: OfflineSubmission, expectedUserId: string): Promise<boolean> {
   await db.submissions.update(item.id!, { status: 'syncing', error: undefined });
   notifyListeners();
 
-  // True when a photo checkpoint is present at failure time -- persisted in
-  // this attempt, or already on the row from a previous attempt -- so the
-  // catch below can clear exactly those checkpoints rather than trusting
-  // them. Declared outside the try: a catch block cannot see try-scoped lets.
+  // These flags record whether a photo checkpoint is present at failure
+  // time, whether it was persisted during this attempt or was already on
+  // the row from a previous attempt. The catch block below uses them to
+  // clear exactly those checkpoints rather than trusting the values on
+  // the row. They are declared outside the try block because a catch
+  // block cannot access variables declared inside the try block.
   let beforeCheckpointed = false;
   let afterCheckpointed = false;
 
@@ -251,8 +254,9 @@ async function syncSubmission(item: OfflineSubmission, expectedUserId: string): 
       failure.after_photo_client_hash = undefined;
     }
     if (beforeCheckpointed || afterCheckpointed) {
-      // Recomputed from scratch on the retry's upload; leaving it would carry
-      // this attempt's disagreement into a matching re-upload.
+      // This field is recomputed from scratch on the retry's upload.
+      // Leaving the previous value in place would carry this attempt's
+      // disagreement into a re-upload that matches the server hash.
       failure.photo_hash_mismatch = undefined;
     }
     await db.submissions.update(item.id!, failure);
@@ -266,16 +270,17 @@ let syncing = false;
 let autoSyncStarted = false;
 
 /**
- * The signed-in worker's id, or null when nobody is signed in.
+ * Returns the signed-in worker's id, or null when nobody is signed in.
  *
- * getSession, not getUser: this gate decides which local rows belong to the
- * person holding the device, and it has to work offline -- the rescue sweep
- * below is purely a local status flip and must not need a network round trip
- * to run. getUser validates against the server, so offline it can report no
- * user for a perfectly valid local session. The server is still the authority
- * on the insert itself: a forged or expired local session fails there.
- * getSession is also what every other caller in the app uses (auth.tsx,
- * logger.ts).
+ * This function uses getSession rather than getUser because the gate
+ * decides which local rows belong to the person holding the device, and
+ * it must work offline. The rescue sweep below only updates local row
+ * statuses, so it must not require a network round trip. getUser
+ * validates the session against the server, so offline it can report no
+ * user for a perfectly valid local session. The server remains the
+ * authority for the insert itself, where a forged or expired local
+ * session fails. getSession is also what every other caller in the
+ * application uses (auth.tsx and logger.ts).
  */
 async function getCurrentUserId(): Promise<string | null> {
   try {
@@ -297,15 +302,19 @@ export async function syncAllPending(options?: { includeFailed?: boolean }) {
   notifyListeners();
 
   try {
-    // Central owner gate: every caller (auto-sync, submit, report retry,
-    // useSync) funnels through here, so nobody syncs another worker's rows
-    // on a shared device. Signed out means touch nothing -- not even the
-    // rescue sweep, which would otherwise rewrite another worker's rows.
+    // Central owner gate: every caller (automatic sync, form submission,
+    // report retry, and the sync hook) passes through this function, so
+    // one worker's rows are never synchronized for another worker on a
+    // shared device. When nobody is signed in, no rows are touched,
+    // including the rescue sweep, which would otherwise rewrite another
+    // worker's rows.
     const userId = await getCurrentUserId();
     if (!userId) return;
 
-    // Recover rows stuck in "syncing" after app crash/reload. This worker's
-    // rows only, selected through the field_worker_id index.
+    // Rows left in the "syncing" state after an application crash or
+    // reload are returned to "queued" for this worker only. The selection
+    // uses the field_worker_id index so that only this worker's rows are
+    // recovered.
     const staleSyncing = await db.submissions
       .where('field_worker_id').equals(userId)
       .and((item) => item.status === 'syncing')

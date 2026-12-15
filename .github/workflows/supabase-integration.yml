@@ -6,7 +6,8 @@ name: Supabase Integration Tests
 # The job is path-filtered (and available on manual dispatch) because it
 # pulls Docker images and starts the full local stack, which is heavier
 # than the unit test suite. It is not a required gate on every pull
-# request; make it required only after several green runs.
+# request, and it should be made required only after several successful
+# runs demonstrate that it is stable.
 #
 # There are no deployed-environment credentials, secrets, or environment
 # files involved. Connection details come from the local stack's status
@@ -42,7 +43,7 @@ on:
       - 'supabase/config.toml'
       - '__tests__/supabase-rls.integration.test.ts'
       - '.github/workflows/supabase-integration.yml'
-  workflow_dispatch:  # manual re-run button
+  workflow_dispatch:  # Allows a manual re-run from the Actions tab.
 
 concurrency:
   group: supabase-integration-${{ github.workflow }}-${{ github.ref }}

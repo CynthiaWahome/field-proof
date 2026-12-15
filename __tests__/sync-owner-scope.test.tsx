@@ -17,7 +17,8 @@ import { resolvePhotoUrls, clearSignedUrlCache } from '@/lib/photo-urls';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { withQueryClient } from './test-providers';
 
-// jsdom may not expose WebCrypto; hashBlob needs crypto.subtle.digest.
+// The test environment may not expose WebCrypto, which hashBlob requires
+// in order to use crypto.subtle.digest.
 if (!(globalThis.crypto as Crypto | undefined)?.subtle) {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
 }
@@ -171,12 +172,15 @@ describe('syncAllPending — owner scope', () => {
 
     await syncAllPending({ includeFailed: true });
 
-    // B: queued synced, syncing rescued then synced, failed synced (includeFailed).
+    // Worker B's queued row is synchronized, the stuck "syncing" row is
+    // rescued and then synchronized, and the failed row is synchronized
+    // because includeFailed is set.
     expect((await rowByLocalId('b-queued'))?.status).toBe('synced');
     expect((await rowByLocalId('b-syncing'))?.status).toBe('synced');
     expect((await rowByLocalId('b-failed'))?.status).toBe('synced');
 
-    // A: untouched by both the main selection and the rescue sweep.
+    // Worker A's rows are untouched by both the main selection and the
+    // rescue sweep.
     expect((await rowByLocalId('a-queued'))?.status).toBe('queued');
     expect((await rowByLocalId('a-syncing'))?.status).toBe('syncing');
     expect((await rowByLocalId('a-failed'))?.status).toBe('failed');
@@ -202,8 +206,9 @@ describe('syncAllPending — owner changes mid-run', () => {
     await seed({ localId: 'a-2', field_worker_id: USER_A, status: 'queued' });
     await seed({ localId: 'a-3', field_worker_id: USER_A, status: 'queued' });
 
-    // A for the run-start check, the pre-row check, and the before-insert
-    // check of the first row processed; B from the next pre-row check on.
+    // The mocked session reports worker A for the run-start check, the
+    // pre-row check, and the before-insert check of the first row
+    // processed. It reports worker B from the next pre-row check onward.
     h.getSession
       .mockResolvedValueOnce(sessionFor(USER_A))
       .mockResolvedValueOnce(sessionFor(USER_A))
@@ -217,7 +222,8 @@ describe('syncAllPending — owner changes mid-run', () => {
       await rowByLocalId('a-2'),
       await rowByLocalId('a-3'),
     ];
-    // Exactly the first processed row synced; the rest were never started.
+    // Exactly one row, the first one processed, is synchronized. The
+    // remaining rows were never started.
     expect(rows.filter((r) => r?.status === 'synced')).toHaveLength(1);
     expect(rows.filter((r) => r?.status === 'queued')).toHaveLength(2);
     expect(h.inserted).toHaveLength(1);
@@ -241,8 +247,9 @@ describe('syncAllPending — owner changes mid-run', () => {
         }),
     );
 
-    // A for run start, the pre-row check, and the before-upload check;
-    // B by the time the upload resolves (the before-checkpoint check).
+    // The mocked session reports worker A for the run-start check, the
+    // pre-row check, and the before-upload check. It reports worker B by
+    // the time the upload resolves, at the before-checkpoint check.
     h.getSession
       .mockResolvedValueOnce(sessionFor(USER_A))
       .mockResolvedValueOnce(sessionFor(USER_A))
@@ -283,7 +290,9 @@ describe('syncSubmission — photo checkpoint clearing', () => {
       before_photo_blob: new Blob(['photo-bytes'], { type: 'image/jpeg' }),
     });
 
-    // Upload succeeds, insert fails (non-23505, so no entry_number retry).
+    // The upload succeeds, and the insert fails with code 23599. That
+    // code does not trigger the entry-number retry, which is reserved
+    // for code 23505.
     h.maybeSingle.mockResolvedValueOnce({
       data: null,
       error: { code: '23599', message: 'insert boom' },
@@ -294,23 +303,26 @@ describe('syncSubmission — photo checkpoint clearing', () => {
     const failed = await rowByLocalId('a-photo');
     expect(failed?.status).toBe('failed');
     expect(failed?.error).toContain('insert boom');
-    // Checkpoint cleared in the same update that marked the row failed.
+    // The checkpoint was cleared in the same update that marked the row
+    // as failed.
     expect(failed?.before_photo_url).toBeUndefined();
     expect(failed?.before_photo_hash).toBeUndefined();
     expect(failed?.before_photo_client_hash).toBeUndefined();
     expect(failed?.photo_hash_mismatch).toBeUndefined();
     expect(h.functionsInvoke).toHaveBeenCalledTimes(1);
 
-    // Harness bridge: fake-indexeddb degrades a Blob to a plain object across
-    // a Dexie update (verified: a Blob survives add->get but not
-    // update->get), while a real browser's structured clone preserves it
-    // across any number of writes. Restore a fresh blob so the retry below
-    // exercises checkpoint clearing, not the harness's clone quirk.
+    // A fresh Blob is restored here because fake-indexeddb degrades a
+    // Blob to a plain object across a Dexie update (this was verified
+    // empirically: a Blob survives an add followed by a read, but not an
+    // update followed by a read), whereas a real browser's structured
+    // clone preserves the Blob across any number of writes. Restoring a
+    // fresh Blob ensures that the retry below exercises checkpoint
+    // clearing rather than a limitation of the test harness.
     await db.submissions.update(failed!.id!, {
       before_photo_blob: new NodeBlob(['photo-bytes'], { type: 'image/jpeg' }),
     });
 
-    // Retry: checkpoint is gone, so the photo is uploaded again.
+    // On retry, the checkpoint is absent, so the photo is uploaded again.
     await syncAllPending({ includeFailed: true });
 
     const synced = await rowByLocalId('a-photo');
@@ -340,15 +352,16 @@ describe('syncSubmission — photo checkpoint clearing', () => {
 
     const failed = await rowByLocalId('a-photo-stale');
     expect(failed?.status).toBe('failed');
-    // Upload was skipped (checkpoint present), yet the stale checkpoint must
-    // not survive the failure.
+    // The upload was skipped because a checkpoint was already present.
+    // The stale checkpoint must not survive the failure.
     expect(h.functionsInvoke).not.toHaveBeenCalled();
     expect(failed?.before_photo_url).toBeUndefined();
     expect(failed?.before_photo_hash).toBeUndefined();
     expect(failed?.before_photo_client_hash).toBeUndefined();
     expect(failed?.photo_hash_mismatch).toBeUndefined();
 
-    // Same fake-indexeddb Blob bridge as the test above.
+    // The same fresh-Blob restoration described in the preceding test is
+    // applied here for the same reason.
     await db.submissions.update(failed!.id!, {
       before_photo_blob: new NodeBlob(['photo-bytes'], { type: 'image/jpeg' }),
     });
@@ -446,12 +459,13 @@ describe('signed-URL cache — sign-out clearing', () => {
     clearSignedUrlCache();
     resolveSigning();
 
-    // The in-flight caller still receives its result...
+    // The caller that was already awaiting the signing request still
+    // receives its result.
     const inFlight = await pending;
     expect(inFlight.get('worker-a/race.jpg')).toBe('https://signed/worker-a/race.jpg');
 
-    // ...but it was not written back into the cache, so the next resolve
-    // signs again. That second result is then cached normally.
+    // The result was not written back into the cache, so the next resolve
+    // signs the photo again. That second result is then cached normally.
     await resolvePhotoUrls(['worker-a/race.jpg']);
     expect(h.createSignedUrls).toHaveBeenCalledTimes(2);
     await resolvePhotoUrls(['worker-a/race.jpg']);
@@ -482,8 +496,9 @@ describe('signed-URL cache — sign-out clearing', () => {
     await resolvePhotoUrls(['worker-a/photo.jpg']);
     expect(h.createSignedUrls).toHaveBeenCalledTimes(1);
 
-    // supabase.auth.signOut never resolves here: clearing must already have
-    // happened synchronously, not depend on the sign-out race settling.
+    // In this test, supabase.auth.signOut never resolves. Clearing must
+    // therefore already have happened synchronously, rather than depend
+    // on the sign-out race settling.
     h.signOutMock.mockImplementationOnce(() => new Promise(() => {}));
 
     await act(async () => {
