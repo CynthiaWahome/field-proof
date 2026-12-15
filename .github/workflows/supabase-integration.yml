@@ -1,0 +1,94 @@
+name: Supabase Integration Tests
+
+# Runs the T1-T4 + P1-P4 API-level regression suite against a fresh local
+# Supabase stack on every change to migrations, the upload-photo Edge Function,
+# the integration test file, or this workflow.
+#
+# This job is HEAVIER than the unit test suite (pulls Docker images, starts the
+# full Supabase stack). It is therefore PATH-FILTERED and NOT a required gate
+# on every PR. Make it required only after several green runs prove stability.
+#
+# Local reproduction (mirrors CI):
+#   npx -y supabase@latest start --exclude logflare,vector
+#   npx -y supabase@latest db reset
+#   npx -y supabase@latest status -o json > /tmp/supabase-status.json
+#   SUPABASE_INTEGRATION_TEST=1 SUPABASE_STATUS_JSON=/tmp/supabase-status.json npx vitest run __tests__/supabase-rls.integration.test.ts
+#   npx -y supabase@latest stop
+#
+# Known flakiness: the analytics/vector containers sometimes fail health checks
+# on the first `supabase start` (observed locally and on runners). The
+# --exclude logflare,vector flag works around this; the core DB/Auth/Storage/
+# Realtime/PostgREST/Edge Runtime services are unaffected.
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/functions/upload-photo/**'
+      - 'supabase/config.toml'
+      - '__tests__/supabase-rls.integration.test.ts'
+      - '.github/workflows/supabase-integration.yml'
+  push:
+    branches: [dev]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/functions/upload-photo/**'
+      - 'supabase/config.toml'
+      - '__tests__/supabase-rls.integration.test.ts'
+      - '.github/workflows/supabase-integration.yml'
+  workflow_dispatch:  # manual re-run button
+
+concurrency:
+  group: supabase-integration-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    name: T1-T4 + P1-P4 against local Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Start the FULL Supabase stack locally in Docker on the runner.
+      # We EXCLUDE logflare and vector because their health checks sometimes
+      # time out on first start (known issue, same as local Colima).
+      # The remaining services (DB, Auth, Storage, Realtime, PostgREST,
+      # Kong, Edge Runtime, Studio, Mailpit) are sufficient for our tests.
+      - name: Start local Supabase stack
+        run: npx -y supabase@latest start --exclude logflare,vector
+
+      # Reset the database to apply all migrations from zero.
+      # Output must contain "Target: local stack" confirming no remote targeting.
+      - name: Reset local database (apply all migrations)
+        run: |
+          npx -y supabase@latest db reset
+          echo "DB reset completed targeting local stack"
+
+      # Export local stack connection info to a temp file.
+      # The test reads SUPABASE_STATUS_JSON and never prints secrets.
+      - name: Capture Supabase status JSON
+        run: npx -y supabase@latest status -o json > /tmp/supabase-status.json
+
+      # Run ONLY the integration test file. Default `npm test` skips it
+      # unless SUPABASE_INTEGRATION_TEST=1 and SUPABASE_STATUS_JSON are set.
+      - name: Run integration tests (T1-T4, P1-P4)
+        env:
+          SUPABASE_INTEGRATION_TEST: "1"
+          SUPABASE_STATUS_JSON: /tmp/supabase-status.json
+        run: npx vitest run __tests__/supabase-rls.integration.test.ts
+
+      # Always stop the stack to free runner resources.
+      - name: Stop local Supabase stack
+        if: always()
+        run: npx -y supabase@latest stop

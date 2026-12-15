@@ -9,6 +9,7 @@ import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { AUTH_DELAY_MS } from './constants';
 import { startAutoSync } from './sync';
+import { clearSignedUrlCache } from './photo-urls';
 import { logger } from '@/lib/logger';
 import { withTimeout } from '@/lib/with-timeout';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -228,6 +229,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // the key, so there is no stale role left behind for the next person to
     // sign in on this device.
     queryClient.removeQueries({ queryKey: ['user-role'] });
+    // Signed URLs were minted under this session; the next worker on this
+    // device must not be served them from the in-memory cache.
+    clearSignedUrlCache();
 
     try {
       await Promise.race([

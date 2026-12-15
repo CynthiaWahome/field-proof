@@ -9,6 +9,14 @@ import { syncAllPending, onSyncChange } from '@/lib/sync';
 // Mock Supabase
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
+    auth: {
+      // syncAllPending is gated on the signed-in worker (issue #130); the
+      // seeded stuck row below belongs to 'worker-1'.
+      getSession: vi.fn().mockResolvedValue({
+        data: { session: { user: { id: 'worker-1' } } },
+        error: null,
+      }),
+    },
     from: vi.fn(() => ({
       insert: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),

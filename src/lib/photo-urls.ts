@@ -71,6 +71,18 @@ function remember(path: string, url: string) {
 }
 
 /**
+ * Drop every cached signed URL.
+ *
+ * Signed URLs are bearer URLs for a private bucket, minted under the
+ * previous worker's session. On a shared device the next worker must not be
+ * handed the previous worker's URLs from memory, so AuthProvider clears this
+ * on sign-out.
+ */
+export function clearSignedUrlCache() {
+  signedCache.clear();
+}
+
+/**
  * Sign several objects in one request.
  *
  * Reports embed dozens of photographs; signing them one at a time would mean

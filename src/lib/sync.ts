@@ -84,9 +84,18 @@ async function syncSubmission(item: OfflineSubmission) {
   await db.submissions.update(item.id!, { status: 'syncing', error: undefined });
   notifyListeners();
 
+  // True when a photo checkpoint is present at failure time -- persisted in
+  // this attempt, or already on the row from a previous attempt -- so the
+  // catch below can clear exactly those checkpoints rather than trusting
+  // them. Declared outside the try: a catch block cannot see try-scoped lets.
+  let beforeCheckpointed = false;
+  let afterCheckpointed = false;
+
   try {
     let before_photo_url = item.before_photo_url || null;
     let after_photo_url = item.after_photo_url || null;
+    beforeCheckpointed = Boolean(before_photo_url);
+    afterCheckpointed = Boolean(after_photo_url);
 
     // Hashes are filled in by the upload, so they have to be threaded into the
     // insert payload rather than read off the stale in-memory `item`.
@@ -111,6 +120,7 @@ async function syncSubmission(item: OfflineSubmission) {
         before_photo_client_hash: beforeUpload.clientHash,
         photo_hash_mismatch: hashMismatch,
       });
+      beforeCheckpointed = true;
     }
 
     if (item.after_photo_blob && !after_photo_url) {
@@ -130,6 +140,7 @@ async function syncSubmission(item: OfflineSubmission) {
         after_photo_client_hash: afterUpload.clientHash,
         photo_hash_mismatch: hashMismatch,
       });
+      afterCheckpointed = true;
     }
 
     // Use Mapper for DRY insertion payload
@@ -168,7 +179,32 @@ async function syncSubmission(item: OfflineSubmission) {
     await db.submissions.update(item.id!, { status: 'synced', error: undefined });
     notifyListeners();
   } catch (err: any) {
-    await db.submissions.update(item.id!, { status: 'failed', error: err?.message || 'Sync failed' });
+    // A checkpoint present at failure must not survive it: the URL on disk
+    // may carry another worker's prefix (or a path the server never
+    // accepted), and the retry branches on `!url` to decide whether to
+    // re-upload. Clearing it here forces that re-upload, whether the
+    // checkpoint was persisted in this attempt or carried in from a previous
+    // one. Dexie removes a property set to undefined (verified on dexie 4.3.0).
+    const failure: Partial<OfflineSubmission> = {
+      status: 'failed',
+      error: err?.message || 'Sync failed',
+    };
+    if (beforeCheckpointed) {
+      failure.before_photo_url = undefined;
+      failure.before_photo_hash = undefined;
+      failure.before_photo_client_hash = undefined;
+    }
+    if (afterCheckpointed) {
+      failure.after_photo_url = undefined;
+      failure.after_photo_hash = undefined;
+      failure.after_photo_client_hash = undefined;
+    }
+    if (beforeCheckpointed || afterCheckpointed) {
+      // Recomputed from scratch on the retry's upload; leaving it would carry
+      // this attempt's disagreement into a matching re-upload.
+      failure.photo_hash_mismatch = undefined;
+    }
+    await db.submissions.update(item.id!, failure);
     notifyListeners();
   }
 }
@@ -177,21 +213,61 @@ async function syncSubmission(item: OfflineSubmission) {
 let syncing = false;
 let autoSyncStarted = false;
 
+/**
+ * The signed-in worker's id, or null when nobody is signed in.
+ *
+ * getSession, not getUser: this gate decides which local rows belong to the
+ * person holding the device, and it has to work offline -- the rescue sweep
+ * below is purely a local status flip and must not need a network round trip
+ * to run. getUser validates against the server, so offline it can report no
+ * user for a perfectly valid local session. The server is still the authority
+ * on the insert itself: a forged or expired local session fails there.
+ * getSession is also what every other caller in the app uses (auth.tsx,
+ * logger.ts).
+ */
+async function getCurrentUserId(): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      logger.error('sync.get_session_failed', { error });
+      return null;
+    }
+    return data?.session?.user?.id ?? null;
+  } catch (err) {
+    logger.error('sync.get_session_threw', { error: err });
+    return null;
+  }
+}
+
 export async function syncAllPending(options?: { includeFailed?: boolean }) {
   if (syncing) return;
   syncing = true;
   notifyListeners();
 
   try {
-    // Recover rows stuck in "syncing" after app crash/reload
-    const staleSyncing = await db.submissions.where('status').equals('syncing').toArray();
+    // Central owner gate: every caller (auto-sync, submit, report retry,
+    // useSync) funnels through here, so nobody syncs another worker's rows
+    // on a shared device. Signed out means touch nothing -- not even the
+    // rescue sweep, which would otherwise rewrite another worker's rows.
+    const userId = await getCurrentUserId();
+    if (!userId) return;
+
+    // Recover rows stuck in "syncing" after app crash/reload. This worker's
+    // rows only, selected through the field_worker_id index.
+    const staleSyncing = await db.submissions
+      .where('field_worker_id').equals(userId)
+      .and((item) => item.status === 'syncing')
+      .toArray();
     if (staleSyncing.length > 0) {
       await Promise.all(staleSyncing.map((item) => db.submissions.update(item.id!, { status: 'queued' })));
       notifyListeners();
     }
 
-    const statuses: Array<'queued' | 'failed'> = options?.includeFailed ? ['queued', 'failed'] : ['queued'];
-    const pending = await db.submissions.where('status').anyOf(statuses).toArray();
+    const statuses: Array<OfflineSubmission['status']> = options?.includeFailed ? ['queued', 'failed'] : ['queued'];
+    const pending = await db.submissions
+      .where('field_worker_id').equals(userId)
+      .and((item) => statuses.includes(item.status))
+      .toArray();
     for (const item of pending) {
       if (!navigator.onLine) break;
       await syncSubmission(item);
@@ -223,8 +299,13 @@ export function startAutoSync() {
 }
 
 // ---- Counts / status ----
-export async function getPendingStats() {
-  const pending = await db.submissions.where('status').anyOf(['queued', 'failed', 'syncing']).toArray();
+// Every counter is scoped to one worker: on a shared device the dashboard
+// must show the signed-in worker's queue, not whoever queued before them.
+export async function getPendingStats(userId: string) {
+  const pending = await db.submissions
+    .where('field_worker_id').equals(userId)
+    .and((sub) => sub.status === 'queued' || sub.status === 'failed' || sub.status === 'syncing')
+    .toArray();
   const count = pending.length;
   let totalBytes = 0;
   pending.forEach(sub => {
@@ -235,22 +316,30 @@ export async function getPendingStats() {
   return { count, mb };
 }
 
-export async function getPendingCount(): Promise<number> {
-  return db.submissions.where('status').anyOf(['queued', 'failed', 'syncing']).count();
+export async function getPendingCount(userId: string): Promise<number> {
+  return db.submissions
+    .where('field_worker_id').equals(userId)
+    .and((sub) => sub.status === 'queued' || sub.status === 'failed' || sub.status === 'syncing')
+    .count();
 }
 
-export async function getSyncStatus(): Promise<{
+export async function getSyncStatus(userId: string): Promise<{
   queued: number;
   syncing: number;
   synced: number;
   failed: number;
   isSyncing: boolean;
 }> {
+  const byStatus = (status: OfflineSubmission['status']) =>
+    db.submissions
+      .where('field_worker_id').equals(userId)
+      .and((sub) => sub.status === status)
+      .count();
   const [queued, syncingCount, synced, failed] = await Promise.all([
-    db.submissions.where('status').equals('queued').count(),
-    db.submissions.where('status').equals('syncing').count(),
-    db.submissions.where('status').equals('synced').count(),
-    db.submissions.where('status').equals('failed').count(),
+    byStatus('queued'),
+    byStatus('syncing'),
+    byStatus('synced'),
+    byStatus('failed'),
   ]);
   return { queued, syncing: syncingCount, synced, failed, isSyncing: syncing };
 }
