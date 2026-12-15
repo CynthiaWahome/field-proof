@@ -80,7 +80,35 @@ export async function uploadPhoto(blob: Blob, filename: string): Promise<PhotoUp
 }
 
 // ---- Sync one submission ----
-async function syncSubmission(item: OfflineSubmission) {
+
+/**
+ * Thrown inside a row when the signed-in worker is no longer the worker who
+ * owned the sync run. This is not a row failure: the row belongs to a
+ * different worker and must be left queued for them, not marked failed or
+ * checkpointed under the new session.
+ */
+class SyncOwnerChangedError extends Error {
+  constructor() {
+    super('Sync aborted: signed-in worker changed during sync');
+    this.name = 'SyncOwnerChangedError';
+  }
+}
+
+async function assertStillOwner(expectedUserId: string) {
+  const currentUserId = await getCurrentUserId();
+  if (currentUserId !== expectedUserId) {
+    throw new SyncOwnerChangedError();
+  }
+}
+
+/**
+ * Sync one row for `expectedUserId`.
+ *
+ * Returns true when the sync was aborted because the signed-in worker
+ * changed mid-row (the caller must stop the loop); false when the row
+ * reached a normal synced/failed outcome.
+ */
+async function syncSubmission(item: OfflineSubmission, expectedUserId: string): Promise<boolean> {
   await db.submissions.update(item.id!, { status: 'syncing', error: undefined });
   notifyListeners();
 
@@ -107,8 +135,13 @@ async function syncSubmission(item: OfflineSubmission) {
       if (!(item.before_photo_blob instanceof Blob)) {
         throw new Error('Before photo is corrupted in offline storage. Please re-capture and submit again.');
       }
+      await assertStillOwner(expectedUserId);
       const safeBlob = await ensureCompressed(item.before_photo_blob);
       const beforeUpload = await uploadPhoto(safeBlob, 'before.jpg');
+      // Re-check before persisting the checkpoint: the owner may have
+      // changed while the upload was in flight, and a checkpoint written
+      // now would be recorded under the new session for the old worker.
+      await assertStillOwner(expectedUserId);
       before_photo_url = beforeUpload.path;
       hashes.before_photo_hash = beforeUpload.serverHash;
       hashes.before_photo_client_hash = beforeUpload.clientHash;
@@ -127,8 +160,10 @@ async function syncSubmission(item: OfflineSubmission) {
       if (!(item.after_photo_blob instanceof Blob)) {
         throw new Error('After photo is corrupted in offline storage. Please re-capture and submit again.');
       }
+      await assertStillOwner(expectedUserId);
       const safeBlob = await ensureCompressed(item.after_photo_blob);
       const afterUpload = await uploadPhoto(safeBlob, 'after.jpg');
+      await assertStillOwner(expectedUserId);
       after_photo_url = afterUpload.path;
       hashes.after_photo_hash = afterUpload.serverHash;
       hashes.after_photo_client_hash = afterUpload.clientHash;
@@ -158,10 +193,13 @@ async function syncSubmission(item: OfflineSubmission) {
           .maybeSingle()
       );
 
+    await assertStillOwner(expectedUserId);
+
     let insertRes = await doInsert(insertData);
 
     // If the chosen outlet number already exists (e.g. multiple devices offline), retry letting backend assign it.
     if (insertRes.error && (insertRes.error as any).code === '23505') {
+      await assertStillOwner(expectedUserId);
       insertRes = await doInsert({ ...insertData, entry_number: 0 });
     }
 
@@ -178,7 +216,20 @@ async function syncSubmission(item: OfflineSubmission) {
 
     await db.submissions.update(item.id!, { status: 'synced', error: undefined });
     notifyListeners();
+    return false;
   } catch (err: any) {
+    if (err instanceof SyncOwnerChangedError) {
+      // Not a failure of this row: it belongs to the previous worker and
+      // must remain queued for them. Checkpoints already persisted while
+      // that worker was still signed in are left in place (they are valid
+      // for that worker); no new checkpoint was written after the change
+      // because the guard runs before each checkpoint write. The row was
+      // flipped to "syncing" at the start of this function, so restore it
+      // to "queued" here.
+      await db.submissions.update(item.id!, { status: 'queued', error: undefined });
+      notifyListeners();
+      return true;
+    }
     // A checkpoint present at failure must not survive it: the URL on disk
     // may carry another worker's prefix (or a path the server never
     // accepted), and the retry branches on `!url` to decide whether to
@@ -206,6 +257,7 @@ async function syncSubmission(item: OfflineSubmission) {
     }
     await db.submissions.update(item.id!, failure);
     notifyListeners();
+    return false;
   }
 }
 
@@ -270,7 +322,14 @@ export async function syncAllPending(options?: { includeFailed?: boolean }) {
       .toArray();
     for (const item of pending) {
       if (!navigator.onLine) break;
-      await syncSubmission(item);
+      // Re-resolve the owner before every row: the session can change
+      // while a long queue is draining (expiry, sign-out/sign-in as
+      // another worker), and rows captured at run start must not keep
+      // syncing under the new session.
+      const currentUserId = await getCurrentUserId();
+      if (currentUserId !== userId) break;
+      const ownerChanged = await syncSubmission(item, userId);
+      if (ownerChanged) break;
     }
   } finally {
     syncing = false;

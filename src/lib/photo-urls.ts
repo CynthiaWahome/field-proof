@@ -32,6 +32,13 @@ function isAlreadyDisplayable(value: string): boolean {
 /** In-memory cache so one render pass doesn't sign the same object repeatedly. */
 const signedCache = new Map<string, { url: string; expiresAt: number }>();
 
+/**
+ * Bumped every time the cache is cleared. A signing request that was already
+ * in flight when sign-out cleared the cache captured the old generation, so
+ * its result must not be written back into the new session's cache.
+ */
+let cacheGeneration = 0;
+
 /** Re-sign a minute early rather than hand out a URL about to expire. */
 const EXPIRY_SAFETY_MARGIN_MS = 60_000;
 
@@ -80,6 +87,7 @@ function remember(path: string, url: string) {
  */
 export function clearSignedUrlCache() {
   signedCache.clear();
+  cacheGeneration++;
 }
 
 /**
@@ -92,6 +100,7 @@ export function clearSignedUrlCache() {
 export async function resolvePhotoUrls(
   urlsOrPaths: (string | null | undefined)[],
 ): Promise<Map<string, string>> {
+  const generation = cacheGeneration;
   const resolved = new Map<string, string>();
 
   const wanted = Array.from(
@@ -149,7 +158,12 @@ export async function resolvePhotoUrls(
     // createSignedUrls reports per-object failures inline rather than throwing,
     // so a missing object degrades to no URL instead of losing the whole batch.
     if (entry.error || !entry.signedUrl || !entry.path) continue;
-    remember(entry.path, entry.signedUrl);
+    // A clear during the await above means this URL was minted under the
+    // previous session. Hand it to the in-flight caller, but do not cache it
+    // for the next worker.
+    if (generation === cacheGeneration) {
+      remember(entry.path, entry.signedUrl);
+    }
     for (const original of pathToOriginals.get(entry.path) ?? []) {
       resolved.set(original, entry.signedUrl);
     }

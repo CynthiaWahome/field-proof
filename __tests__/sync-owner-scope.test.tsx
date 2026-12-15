@@ -196,6 +196,84 @@ describe('syncAllPending — owner scope', () => {
   });
 });
 
+describe('syncAllPending — owner changes mid-run', () => {
+  it('stops before remaining rows when the signed-in worker changes during the loop', async () => {
+    await seed({ localId: 'a-1', field_worker_id: USER_A, status: 'queued' });
+    await seed({ localId: 'a-2', field_worker_id: USER_A, status: 'queued' });
+    await seed({ localId: 'a-3', field_worker_id: USER_A, status: 'queued' });
+
+    // A for the run-start check, the pre-row check, and the before-insert
+    // check of the first row processed; B from the next pre-row check on.
+    h.getSession
+      .mockResolvedValueOnce(sessionFor(USER_A))
+      .mockResolvedValueOnce(sessionFor(USER_A))
+      .mockResolvedValueOnce(sessionFor(USER_A))
+      .mockResolvedValue(sessionFor(USER_B));
+
+    await syncAllPending();
+
+    const rows = [
+      await rowByLocalId('a-1'),
+      await rowByLocalId('a-2'),
+      await rowByLocalId('a-3'),
+    ];
+    // Exactly the first processed row synced; the rest were never started.
+    expect(rows.filter((r) => r?.status === 'synced')).toHaveLength(1);
+    expect(rows.filter((r) => r?.status === 'queued')).toHaveLength(2);
+    expect(h.inserted).toHaveLength(1);
+    expect(h.inserted[0].payload.field_worker_id).toBe(USER_A);
+    expect(h.functionsInvoke).not.toHaveBeenCalled();
+  });
+
+  it('leaves the row queued with no checkpoint or insert when the owner changes during its upload', async () => {
+    await seed({
+      localId: 'a-photo-owner-change',
+      field_worker_id: USER_A,
+      status: 'queued',
+      before_photo_blob: new Blob(['photo-bytes'], { type: 'image/jpeg' }),
+    });
+
+    let resolveUpload!: (value: unknown) => void;
+    h.functionsInvoke.mockImplementationOnce(
+      () =>
+        new Promise<unknown>((resolve) => {
+          resolveUpload = resolve;
+        }),
+    );
+
+    // A for run start, the pre-row check, and the before-upload check;
+    // B by the time the upload resolves (the before-checkpoint check).
+    h.getSession
+      .mockResolvedValueOnce(sessionFor(USER_A))
+      .mockResolvedValueOnce(sessionFor(USER_A))
+      .mockResolvedValueOnce(sessionFor(USER_A))
+      .mockResolvedValue(sessionFor(USER_B));
+
+    const run = syncAllPending();
+    await vi.waitFor(() => {
+      expect(h.functionsInvoke).toHaveBeenCalledTimes(1);
+    });
+    resolveUpload({
+      data: {
+        path: `${USER_A}/abc_before.jpg`,
+        server_hash: 'server-hash-1',
+        hash_mismatch: true,
+      },
+      error: null,
+    });
+    await run;
+
+    const row = await rowByLocalId('a-photo-owner-change');
+    expect(row?.status).toBe('queued');
+    expect(row?.error).toBeUndefined();
+    expect(row?.before_photo_url).toBeUndefined();
+    expect(row?.before_photo_hash).toBeUndefined();
+    expect(row?.before_photo_client_hash).toBeUndefined();
+    expect(h.inserted).toHaveLength(0);
+    expect(h.maybeSingle).not.toHaveBeenCalled();
+  });
+});
+
 describe('syncSubmission — photo checkpoint clearing', () => {
   it('clears checkpoint url/hash/mismatch when the insert fails after upload, and re-uploads on retry', async () => {
     await seed({
@@ -345,6 +423,41 @@ describe('signed-URL cache — sign-out clearing', () => {
     expect(h.createSignedUrls).toHaveBeenCalledTimes(2);
   });
 
+  it('does not cache a signing result that resolves after the cache was cleared mid-flight', async () => {
+    let resolveSigning!: () => void;
+    h.createSignedUrls.mockImplementationOnce(
+      (paths: string[]) =>
+        new Promise<unknown>((resolve) => {
+          resolveSigning = () =>
+            resolve({
+              data: paths.map((p) => ({
+                path: p,
+                signedUrl: `https://signed/${p}`,
+                error: null,
+              })),
+              error: null,
+            });
+        }),
+    );
+
+    const pending = resolvePhotoUrls(['worker-a/race.jpg']);
+    expect(h.createSignedUrls).toHaveBeenCalledTimes(1);
+
+    clearSignedUrlCache();
+    resolveSigning();
+
+    // The in-flight caller still receives its result...
+    const inFlight = await pending;
+    expect(inFlight.get('worker-a/race.jpg')).toBe('https://signed/worker-a/race.jpg');
+
+    // ...but it was not written back into the cache, so the next resolve
+    // signs again. That second result is then cached normally.
+    await resolvePhotoUrls(['worker-a/race.jpg']);
+    expect(h.createSignedUrls).toHaveBeenCalledTimes(2);
+    await resolvePhotoUrls(['worker-a/race.jpg']);
+    expect(h.createSignedUrls).toHaveBeenCalledTimes(2);
+  });
+
   function SignOutInspector() {
     const { signOut } = useAuth();
     return (
@@ -375,6 +488,30 @@ describe('signed-URL cache — sign-out clearing', () => {
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /sign out/i }));
+    });
+
+    await resolvePhotoUrls(['worker-a/photo.jpg']);
+    expect(h.createSignedUrls).toHaveBeenCalledTimes(2);
+  });
+
+  it('AuthProvider clears the signed-URL cache on a SIGNED_OUT event, without signOut() being called', async () => {
+    h.getSession.mockResolvedValue({ data: { session: null }, error: null });
+
+    render(
+      withQueryClient(
+        <AuthProvider>
+          <SignOutInspector />
+        </AuthProvider>,
+      ),
+    );
+
+    await resolvePhotoUrls(['worker-a/photo.jpg']);
+    await resolvePhotoUrls(['worker-a/photo.jpg']);
+    expect(h.createSignedUrls).toHaveBeenCalledTimes(1);
+
+    expect(h.authCb).not.toBeNull();
+    act(() => {
+      h.authCb!('SIGNED_OUT', null);
     });
 
     await resolvePhotoUrls(['worker-a/photo.jpg']);
