@@ -1,16 +1,23 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Wifi, WifiOff, CloudUpload, AlertTriangle, Loader2 } from 'lucide-react';
 import { getSyncStatus, getPendingStats, syncAllPending, onSyncChange } from '@/lib/sync';
+import { useAuth } from '@/lib/auth';
 
 const SyncBadge = () => {
+  const { user } = useAuth();
   const [online, setOnline] = useState(navigator.onLine);
   const [status, setStatus] = useState({ queued: 0, syncing: 0, synced: 0, failed: 0, isSyncing: false });
   const [stats, setStats] = useState({ count: 0, mb: '0.0' });
 
   const refresh = useCallback(() => {
-    getSyncStatus().then(setStatus);
-    getPendingStats().then(setStats);
-  }, []);
+    if (!user) {
+      setStatus({ queued: 0, syncing: 0, synced: 0, failed: 0, isSyncing: false });
+      setStats({ count: 0, mb: '0.0' });
+      return;
+    }
+    getSyncStatus(user.id).then(setStatus);
+    getPendingStats(user.id).then(setStats);
+  }, [user]);
 
   useEffect(() => {
     const updateOnline = () => setOnline(navigator.onLine);

@@ -52,12 +52,12 @@ const FieldWorkerDashboard = () => {
   const [managerName, setManagerName] = useState('');
 
   useEffect(() => {
-    getPendingStats().then(s => {
-      setPending(s.count);
-      setPendingMb(s.mb);
-    });
-
     if (user) {
+      getPendingStats(user.id).then(s => {
+        setPending(s.count);
+        setPendingMb(s.mb);
+      });
+
       supabase
         .from('profiles')
         .select('full_name')

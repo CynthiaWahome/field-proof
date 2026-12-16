@@ -10,6 +10,15 @@ import { supabase } from '@/integrations/supabase/client';
 // Mock Supabase
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
+    auth: {
+      // The synchronization entry point only processes rows belonging to
+      // the signed-in worker (issue #130). The seeded rows below belong
+      // to 'worker-1', so the mock reports that worker as signed in.
+      getSession: vi.fn().mockResolvedValue({
+        data: { session: { user: { id: 'worker-1' } } },
+        error: null,
+      }),
+    },
     from: vi.fn(() => ({
       insert: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
