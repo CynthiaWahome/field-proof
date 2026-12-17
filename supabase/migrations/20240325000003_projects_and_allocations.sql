@@ -39,7 +39,7 @@ ALTER TABLE public.field_worker_projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.allocations ENABLE ROW LEVEL SECURITY;
 
 -- projects Policies
-CREATE POLICY "projects_select" ON public.projects FOR SELECT TO authenticated USING (true);
+CREATE POLICY "projects_select" ON public.projects FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'));
 CREATE POLICY "projects_admin_all" ON public.projects FOR ALL TO authenticated USING (public.has_role(auth.uid(), 'admin'));
 
 -- field_worker_projects Policies

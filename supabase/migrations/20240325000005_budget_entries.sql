@@ -50,7 +50,7 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.find_account_by_phone(TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.find_account_by_phone(TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.find_account_by_phone(TEXT) TO service_role;
 
 -- 6. PERMISSIONS
 GRANT ALL ON public.budget_entries TO service_role, authenticated;

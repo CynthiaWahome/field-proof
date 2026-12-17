@@ -293,4 +293,102 @@ describeOrSkip('Supabase local access rules and photo upload integration', () =>
     const j = body as Record<string, unknown>;
     expect(j.code).toBe('42501');
   }, 30000);
+
+  // Worker B attempts to read Worker A's profile — RLS filters to zero rows.
+  it('worker B cannot read worker A profile', async () => {
+    const { status, body } = await httpJson(
+      'GET',
+      `${API}/rest/v1/profiles?select=*&user_id=eq.${A_ID}`,
+      ANON,
+      B_TOK,
+    );
+    expect(status).toBe(200);
+    const arr = body as Array<Record<string, unknown>>;
+    expect(Array.isArray(arr)).toBe(true);
+    expect(arr.length).toBe(0);
+  }, 30000);
+
+  // Worker A can still read their own profile — owner SELECT is allowed.
+  it('worker A can read their own profile', async () => {
+    const { status, body } = await httpJson(
+      'GET',
+      `${API}/rest/v1/profiles?select=*&user_id=eq.${A_ID}`,
+      ANON,
+      A_TOK,
+    );
+    expect(status).toBe(200);
+    const arr = body as Array<Record<string, unknown>>;
+    expect(Array.isArray(arr)).toBe(true);
+    expect(arr.length).toBeGreaterThan(0);
+  }, 30000);
+
+  // Worker B attempts to read Worker A's roles — RLS filters to zero rows.
+  it('worker B cannot read worker A roles', async () => {
+    const { status, body } = await httpJson(
+      'GET',
+      `${API}/rest/v1/user_roles?select=*&user_id=eq.${A_ID}`,
+      ANON,
+      B_TOK,
+    );
+    expect(status).toBe(200);
+    const arr = body as Array<Record<string, unknown>>;
+    expect(Array.isArray(arr)).toBe(true);
+    expect(arr.length).toBe(0);
+  }, 30000);
+
+  // Worker B attempts to read all projects — admin-only SELECT, zero rows.
+  it('worker B cannot read all projects', async () => {
+    const { status, body } = await httpJson(
+      'GET',
+      `${API}/rest/v1/projects?select=*`,
+      ANON,
+      B_TOK,
+    );
+    expect(status).toBe(200);
+    const arr = body as Array<Record<string, unknown>>;
+    expect(Array.isArray(arr)).toBe(true);
+    expect(arr.length).toBe(0);
+  }, 30000);
+
+  // Worker B attempts to read all organizations — admin-only SELECT, zero rows.
+  it('worker B cannot read all organizations', async () => {
+    const { status, body } = await httpJson(
+      'GET',
+      `${API}/rest/v1/organizations?select=*`,
+      ANON,
+      B_TOK,
+    );
+    expect(status).toBe(200);
+    const arr = body as Array<Record<string, unknown>>;
+    expect(Array.isArray(arr)).toBe(true);
+    expect(arr.length).toBe(0);
+  }, 30000);
+
+  // Worker B attempts to read all regions — admin-only SELECT, zero rows.
+  it('worker B cannot read all regions', async () => {
+    const { status, body } = await httpJson(
+      'GET',
+      `${API}/rest/v1/regions?select=*`,
+      ANON,
+      B_TOK,
+    );
+    expect(status).toBe(200);
+    const arr = body as Array<Record<string, unknown>>;
+    expect(Array.isArray(arr)).toBe(true);
+    expect(arr.length).toBe(0);
+  }, 30000);
+
+  // Worker B attempts to execute find_account_by_phone — revoked from authenticated.
+  // Supabase returns 404 (function not exposed to this role) rather than 403;
+  // either way worker B cannot execute it, which is the security goal.
+  it('worker B cannot execute find_account_by_phone', async () => {
+    const { status } = await httpJson(
+      'POST',
+      `${API}/rest/v1/rpc/find_account_by_phone`,
+      ANON,
+      B_TOK,
+      { phone: '+254700000000' },
+    );
+    expect(status).toBe(404);
+  }, 30000);
 });
