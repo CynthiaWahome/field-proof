@@ -37,7 +37,7 @@ ALTER TABLE public.report_flags ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_log    ENABLE ROW LEVEL SECURITY;
 
 -- 5. POLICIES
-CREATE POLICY "Regions read access" ON public.regions FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Regions read access" ON public.regions FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'));
 
 CREATE POLICY "Admin/Auditor read flags" ON public.report_flags
   FOR SELECT TO authenticated

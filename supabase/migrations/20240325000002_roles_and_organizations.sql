@@ -19,11 +19,11 @@ ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
 
 -- user_roles Policies
-CREATE POLICY "user_roles_select" ON public.user_roles FOR SELECT TO authenticated USING (true);
+CREATE POLICY "user_roles_select" ON public.user_roles FOR SELECT TO authenticated USING (auth.uid() = user_id OR public.has_role(auth.uid(), 'admin'));
 CREATE POLICY "user_roles_service_all" ON public.user_roles FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 -- organizations Policies
-CREATE POLICY "organizations_select" ON public.organizations FOR SELECT TO authenticated USING (true);
+CREATE POLICY "organizations_select" ON public.organizations FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'));
 CREATE POLICY "organizations_admin_all" ON public.organizations FOR ALL TO authenticated USING (public.has_role(auth.uid(), 'admin'));
 
 -- Permissions
