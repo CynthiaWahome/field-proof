@@ -46,8 +46,8 @@ const CheckEmail = () => {
 
       if (error) throw error;
       setResent(true);
-    } catch (error: any) {
-      alert(error.message || "Failed to resend email");
+    } catch (error) {
+      alert((error as { message?: string })?.message ?? "Failed to resend email");
     } finally {
       setResending(false);
     }

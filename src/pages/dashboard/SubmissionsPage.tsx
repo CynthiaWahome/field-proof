@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import type { Tables } from '@/integrations/supabase/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,7 +17,7 @@ import { FRAUD_TYPES } from '@/lib/constants';
 
 const SubmissionsPage = () => {
   const { user } = useAuth();
-  const [submissions, setSubmissions] = useState<any[]>([]);
+  const [submissions, setSubmissions] = useState<Tables<'submissions'>[]>([]);
   const [page, setPage] = useState(0);
   const [count, setCount] = useState(0);
 

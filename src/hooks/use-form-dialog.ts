@@ -4,7 +4,7 @@ import { useState, useCallback } from 'react';
  * Generic hook for managing a form dialog's open/close state
  * and an optional editing entity.
  */
-export function useFormDialog<T = any>() {
+export function useFormDialog<T = unknown>() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<T | null>(null);
 

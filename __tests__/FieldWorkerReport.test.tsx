@@ -4,6 +4,18 @@ import { MemoryRouter } from 'react-router-dom';
 import FieldWorkerReport from '@/pages/field_worker/FieldWorkerReport';
 import { supabase } from '@/integrations/supabase/client';
 
+type QueryBuilderCallback = (result: { data: unknown; error: unknown }) => void;
+
+interface MockQueryBuilder {
+  select: ReturnType<typeof vi.fn>;
+  eq: ReturnType<typeof vi.fn>;
+  gte: ReturnType<typeof vi.fn>;
+  lte: ReturnType<typeof vi.fn>;
+  order: ReturnType<typeof vi.fn>;
+  maybeSingle: ReturnType<typeof vi.fn>;
+  then: ReturnType<typeof vi.fn>;
+}
+
 // Mock large libraries
 vi.mock('jspdf', () => ({
   default: vi.fn().mockImplementation(() => ({
@@ -70,8 +82,8 @@ describe('FieldWorkerReport', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     
-    (supabase.from as any).mockImplementation((table: string) => {
-      const queryBuilder: any = {
+    vi.mocked(supabase.from).mockImplementation((table: string) => {
+      const queryBuilder: MockQueryBuilder = {
         select: vi.fn().mockReturnThis(),
         eq: vi.fn().mockReturnThis(),
         gte: vi.fn().mockReturnThis(),
@@ -84,15 +96,15 @@ describe('FieldWorkerReport', () => {
 
       if (table === 'profiles') {
         queryBuilder.maybeSingle.mockResolvedValue({ data: { full_name: 'John Doe' }, error: null });
-        queryBuilder.then.mockImplementation((cb: any) => 
+        queryBuilder.then.mockImplementation((cb: QueryBuilderCallback) => 
           Promise.resolve({ data: { full_name: 'John Doe' }, error: null }).then(cb)
         );
       } else if (table === 'field_worker_projects') {
-        queryBuilder.then.mockImplementation((cb: any) => 
+        queryBuilder.then.mockImplementation((cb: QueryBuilderCallback) => 
           Promise.resolve({ data: [{ id: 'p1', name: 'Project X', is_active: true }], error: null }).then(cb)
         );
       } else if (table === 'submissions') {
-        queryBuilder.then.mockImplementation((cb: any) => 
+        queryBuilder.then.mockImplementation((cb: QueryBuilderCallback) => 
           Promise.resolve({ data: [], error: null }).then(cb)
         );
       }

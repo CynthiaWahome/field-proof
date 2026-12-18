@@ -55,8 +55,8 @@ const ResetPassword = () => {
       setSuccess(true);
       toast.success('Password updated successfully!');
       setTimeout(() => navigate('/login'), REDIRECT_DELAY_MS);
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to reset password');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to reset password');
     } finally {
       setLoading(false);
     }

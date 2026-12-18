@@ -50,7 +50,7 @@ describe('FieldWorkerDashboard', () => {
   });
 
   it('renders dashboard with user name and stats', async () => {
-    (supabase.from as any).mockImplementation((table: string) => {
+    vi.mocked(supabase.from).mockImplementation((table: string) => {
       if (table === 'profiles') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -89,7 +89,7 @@ describe('FieldWorkerDashboard', () => {
   });
 
   it('shows empty state when no projects exist', async () => {
-    (supabase.from as any).mockImplementation((table: string) => {
+    vi.mocked(supabase.from).mockImplementation((table: string) => {
       if (table === 'field_worker_projects') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -124,7 +124,7 @@ describe('FieldWorkerDashboard', () => {
       { id: 'p1', name: 'Project Alpha', county: 'Nairobi', is_active: true, created_at: new Date().toISOString() },
     ];
 
-    (supabase.from as any).mockImplementation((table: string) => {
+    vi.mocked(supabase.from).mockImplementation((table: string) => {
       if (table === 'field_worker_projects') {
         return {
           select: vi.fn().mockReturnThis(),

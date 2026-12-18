@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import type { Tables } from '@/integrations/supabase/types';
 import { useAuth } from '@/lib/auth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,14 +9,29 @@ import { Check, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { APPROVAL_STATUS } from '@/lib/constants';
 
+interface ReportAllocation {
+  id: string;
+  field_worker_id: string;
+  regions: { name: string } | null;
+}
+
+interface WeeklyReport {
+  id: string;
+  week_start: string;
+  week_end: string | null;
+  total_sq_feet: number | null;
+  status: string | null;
+  allocations: ReportAllocation | null;
+}
+
 const ApprovalsPage = () => {
   const { role } = useAuth();
-  const [reports, setReports] = useState<any[]>([]);
+  const [reports, setReports] = useState<WeeklyReport[]>([]);
   const [loading, setLoading] = useState(true);
 
   const pendingStatus = role === 'supervisor' ? APPROVAL_STATUS.PENDING_SUPERVISOR : APPROVAL_STATUS.PENDING_MANAGER;
 
-  const fetchReports = async () => {
+  const fetchReports = useCallback(async () => {
     const { data } = await supabase
       .from('weekly_reports')
       .select('*, allocations(id, field_worker_id, regions(name))')
@@ -23,9 +39,9 @@ const ApprovalsPage = () => {
       .order('week_start', { ascending: false });
     setReports(data || []);
     setLoading(false);
-  };
+  }, [pendingStatus]);
 
-  useEffect(() => { fetchReports(); }, [role]);
+  useEffect(() => { fetchReports(); }, [fetchReports]);
 
   const handleApprove = async (reportId: string) => {
     const nextStatus = role === 'supervisor' ? APPROVAL_STATUS.PENDING_MANAGER : APPROVAL_STATUS.APPROVED;

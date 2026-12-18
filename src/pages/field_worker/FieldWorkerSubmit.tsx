@@ -74,9 +74,10 @@ const FieldWorkerSubmit = () => {
     ward: string | null;
     site_name: string | null;
     supervisor_name: string | null;
-    manager_name: string | null;
-    }
- | null>(null);
+manager_name: string | null;
+    allocations?: Array<{ id: string }> | null;
+    allocation_id?: string | null;
+  } | null>(null);
 
   // Photos
   const [beforePhoto, setBeforePhoto] = useState<Blob | null>(null);
@@ -246,7 +247,7 @@ const FieldWorkerSubmit = () => {
             toast.error('Could not load this project. Check your connection and try again.');
             return;
           }
-          if (data) setProject(data as any);
+          if (data) setProject(data);
         });
     }
 
@@ -458,8 +459,7 @@ const FieldWorkerSubmit = () => {
         db.submissions.where('field_worker_id').equals(user.id).toArray(),
       ]);
 
-      const remoteMax =
-        remoteRes.error ? 0 : (((remoteRes.data?.[0] as any)?.entry_number as number | undefined) ?? 0);
+      const remoteMax = remoteRes.error ? 0 : (remoteRes.data?.[0]?.entry_number ?? 0);
 
       const localMax = localRows
         .filter((r) => (projectId ? r.field_worker_project_id === projectId : !r.field_worker_project_id))
@@ -468,7 +468,7 @@ const FieldWorkerSubmit = () => {
       const nextEntryNumber = Math.max(remoteMax, localMax) + 1;
 
       // Extract allocation_id if it exists
-      const allocationId = (project as any)?.allocations?.[0]?.id || (project as any)?.allocation_id;
+      const allocationId = project?.allocations?.[0]?.id ?? project?.allocation_id ?? undefined;
 
       await db.submissions.add({
         localId: crypto.randomUUID(),

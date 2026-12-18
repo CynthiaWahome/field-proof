@@ -235,7 +235,7 @@ const FieldWorkerReport = () => {
       supabase.from('field_worker_projects').select(FIELD_WORKER_PROJECT_COLUMNS).eq('field_worker_id', user.id),
     ]).then(([profileRes, projectRes]) => {
       setFieldWorkerName(profileRes.data?.full_name || user.email || 'FieldWorker');
-      const proj = (projectRes.data || []).find((p: any) => p.is_active === true) as any;
+      const proj = (projectRes.data || []).find((p) => p.is_active === true);
       const area = proj?.county || '';
       setFieldWorkerArea(area);
       if (!areaInput) setAreaInput(area);
@@ -249,7 +249,16 @@ const FieldWorkerReport = () => {
       setProjectManagerName(proj?.manager_name || '');
       setProjectLoaded(true);
     });
-  }, [user, refreshKey]);
+  }, [user, refreshKey, areaInput]);
+
+  // ISO strings for the Supabase range query, ms values for numeric local filter.
+  // Hoisted out of the dependency array: the lint rule cannot statically check
+  // member expressions like `.getTime()`/`.toISOString()`, and these are stable
+  // per range.
+  const rangeStartIso = rangeStart.toISOString();
+  const rangeEndIso = rangeEnd.toISOString();
+  const rangeStartMs = rangeStart.getTime();
+  const rangeEndMs = rangeEnd.getTime();
 
   // Fetch submissions for the range (filtered by active project)
   useEffect(() => {
@@ -261,8 +270,8 @@ const FieldWorkerReport = () => {
       .from('submissions')
       .select('id, shop_name, shop_phone, sq_feet, length_ft, height_ft, latitude, longitude, location_name, before_photo_url, after_photo_url, created_at, status, entry_number')
       .eq('field_worker_id', user.id)
-      .gte('created_at', rangeStart.toISOString())
-      .lte('created_at', rangeEnd.toISOString())
+      .gte('created_at', rangeStartIso)
+      .lte('created_at', rangeEndIso)
       .order('created_at', { ascending: true });
 
     // Filter by active project if one exists
@@ -295,7 +304,7 @@ const FieldWorkerReport = () => {
           .filter((row) => ['queued', 'syncing', 'failed'].includes(row.status))
           .filter((row) => {
             const created = new Date(row.created_at).getTime();
-            return created >= rangeStart.getTime() && created <= rangeEnd.getTime();
+            return created >= rangeStartMs && created <= rangeEndMs;
           })
           .filter((row) => !activeProjectId || row.field_worker_project_id === activeProjectId)
           .map((row) => mapOfflineSubmissionToUI(row) as Submission);
@@ -325,7 +334,7 @@ const FieldWorkerReport = () => {
         toast.error('Could not load report entries.');
       })
       .finally(() => setLoading(false));
-  }, [user, refreshKey, rangeStart.getTime(), rangeEnd.getTime(), activeProjectId, projectLoaded]);
+  }, [user, refreshKey, rangeStartMs, rangeEndMs, activeProjectId, projectLoaded]);
 
   const totalSqFt = Math.round(submissions.reduce((sum, s) => sum + Number(s.sq_feet || 0), 0));
   const isOnline = useOnlineStatus();
@@ -721,7 +730,7 @@ const FieldWorkerReport = () => {
 
     const now = new Date();
     const footerText = `Generated on ${now.toLocaleDateString('en-GB')}, ${now.toLocaleTimeString('en-GB')} via FieldProof`;
-    const finalY = (doc as any).lastAutoTable?.finalY || 100;
+    const finalY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 100;
 
     // Supervisor / Manager Signature block
     let sigY = finalY + 16;
@@ -790,7 +799,7 @@ const FieldWorkerReport = () => {
       blob,
       fileName: `Weekly_Photos_${format(weekStart, 'yyyy-MM-dd')}.pptx`,
     };
-  }, [submissions, field_workerName, rangeLabel, weekStart]);
+  }, [field_workerName, rangeLabel, weekStart, exportRows]);
 
   // --- Daily PDF ---
   const downloadDailyPDF = useCallback(async () => {
@@ -800,7 +809,7 @@ const FieldWorkerReport = () => {
       const { blob, fileName } = await buildDailyPdf();
       downloadBlob(blob, fileName);
       toast.success('Daily PDF downloaded!');
-    } catch (err: any) {
+    } catch (err) {
       logger.error('report.daily_pdf_failed', { error: err });
       toast.error('Failed to generate Daily PDF');
     } finally {
@@ -815,7 +824,7 @@ const FieldWorkerReport = () => {
       const { blob, fileName } = await buildWeeklyPdf();
       downloadBlob(blob, fileName);
       toast.success('PDF downloaded!');
-    } catch (err: any) {
+    } catch (err) {
       logger.error('report.pdf_failed', { error: err });
       toast.error('Failed to generate report');
     } finally {
@@ -831,7 +840,7 @@ const FieldWorkerReport = () => {
       const { blob, fileName } = await buildWeeklyPptx();
       downloadBlob(blob, fileName);
       toast.success('PPTX downloaded!');
-    } catch (err: any) {
+    } catch (err) {
       logger.error('report.pptx_failed', { error: err });
       toast.error('Failed to generate PPTX');
     } finally {
@@ -860,13 +869,13 @@ const FieldWorkerReport = () => {
       const blob = await generateDailyDocx(submissionsForDocx, area, field_workerName, format(dailyDate, 'PPP'));
       downloadBlob(blob, `Daily_Branding_Report_${format(dailyDate, 'yyyy-MM-dd')}.docx`);
       toast.success('DOCX downloaded!');
-    } catch (err: any) {
+    } catch (err) {
       logger.error('report.docx_failed', { error: err });
       toast.error('Failed to generate DOCX');
     } finally {
       setGenerating(null);
     }
-  }, [submissions, field_workerName, dailyDate, projectCounty, projectSubcounty, projectWard, projectSiteName]);
+  }, [field_workerName, dailyDate, projectCounty, projectSubcounty, projectWard, projectSiteName, exportRows]);
 
   // --- WhatsApp file share ---
   const shareViaWhatsApp = useCallback(async () => {
@@ -900,8 +909,8 @@ const FieldWorkerReport = () => {
       }
 
       setSharePreviewOpen(false);
-    } catch (err: any) {
-      if (err?.name !== 'AbortError') {
+    } catch (err) {
+      if (!(err instanceof Error) || err.name !== 'AbortError') {
         logger.error('report.share_failed', { error: err });
         toast.error('Could not share report files.');
       }
@@ -947,13 +956,13 @@ const FieldWorkerReport = () => {
       const safeFieldWorkerName = field_workerName.replace(/[^a-zA-Z0-9]/g, '_');
       downloadBlob(blob, `${safeFieldWorkerName}_Photos_${tab}_${format(tab === 'daily' ? dailyDate : weekStart, 'yyyy-MM-dd')}.zip`);
       toast.success('ZIP downloaded!');
-    } catch (err: any) {
+    } catch (err) {
       logger.error('report.zip_failed', { error: err });
       toast.error('Failed to generate ZIP overview');
     } finally {
       setGenerating(null);
     }
-  }, [submissions, tab, dailyDate, weekStart]);
+  }, [tab, dailyDate, weekStart, exportRows, field_workerName]);
 
   if (loading) {
     return (

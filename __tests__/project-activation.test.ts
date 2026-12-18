@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useFieldWorkerProjects } from '../src/hooks/use-field_worker-projects';
+import { useFieldWorkerProjects, type FieldWorkerProject } from '../src/hooks/use-field_worker-projects';
 import { supabase } from '../src/integrations/supabase/client';
 import { toast } from 'sonner';
 import { QueryWrapper } from './test-providers';
@@ -41,15 +41,24 @@ describe('Project Activation Race Condition Fix', () => {
   it('should use the atomic activate_project RPC when toggling a project to active', async () => {
     const { result } = renderHook(() => useFieldWorkerProjects(), { wrapper: QueryWrapper });
 
-    const mockProject = {
+    const mockProject: FieldWorkerProject = {
       id: 'proj-123',
       name: 'Test Project',
+      county: 'Test County',
+      subcounty: null,
+      ward: null,
+      site_name: null,
+      supervisor_name: null,
+      manager_name: null,
       is_active: false,
+      created_at: new Date().toISOString(),
+      rate_per_sqft: null,
+      submission_count: null,
     };
 
     // Trigger the toggle
     await act(async () => {
-      await result.current.toggleActive(mockProject as any);
+      await result.current.toggleActive(mockProject);
     });
 
     // VERIFY: The RPC was called (Atomic Fix)
@@ -66,14 +75,23 @@ describe('Project Activation Race Condition Fix', () => {
   it('should handle deactivation (pausing) using a standard update', async () => {
     const { result } = renderHook(() => useFieldWorkerProjects(), { wrapper: QueryWrapper });
 
-    const mockActiveProject = {
+    const mockActiveProject: FieldWorkerProject = {
       id: 'proj-123',
       name: 'Active Project',
+      county: 'Test County',
+      subcounty: null,
+      ward: null,
+      site_name: null,
+      supervisor_name: null,
+      manager_name: null,
       is_active: true,
+      created_at: new Date().toISOString(),
+      rate_per_sqft: null,
+      submission_count: null,
     };
 
     await act(async () => {
-      await result.current.toggleActive(mockActiveProject as any);
+      await result.current.toggleActive(mockActiveProject);
     });
 
     // VERIFY: Standard update is used for simple pausing

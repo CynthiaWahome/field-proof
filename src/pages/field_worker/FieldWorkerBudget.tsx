@@ -71,8 +71,6 @@ const FieldWorkerBudget = () => {
   const [formAmount, setFormAmount] = useState('');
   const [formDate, setFormDate] = useState(new Date().toISOString().slice(0, 10));
 
-  const baseFilters = { field_worker_project_id: projectId!, field_worker_id: user?.id! };
-
   const loadProject = useCallback(async () => {
     if (!user || !projectId) return;
 
@@ -84,8 +82,8 @@ const FieldWorkerBudget = () => {
       .single();
 
     if (proj) {
-      setProject(proj as any);
-      setRate(String((proj as any).rate_per_sqft || 0));
+      setProject(proj);
+      setRate(String(proj.rate_per_sqft || 0));
     }
 
     const { data: subs } = await supabase
@@ -94,7 +92,7 @@ const FieldWorkerBudget = () => {
       .eq('field_worker_project_id', projectId)
       .eq('field_worker_id', user.id);
 
-    const total = (subs || []).reduce((sum: number, s: any) => sum + (Number(s.sq_feet) || 0), 0);
+    const total = (subs || []).reduce((sum, s) => sum + (Number(s.sq_feet) || 0), 0);
     setTotalSqFt(total);
   }, [user, projectId]);
 
@@ -102,7 +100,7 @@ const FieldWorkerBudget = () => {
     if (!user || !projectId) return;
 
     const from = page * PAGE_SIZE;
-    const filters = { ...baseFilters, entry_type: type };
+    const filters = { field_worker_project_id: projectId, field_worker_id: user.id, entry_type: type };
 
     const { data, count } = await supabase
       .from('budget_entries')

@@ -131,12 +131,12 @@ const Login = () => {
         logger.info('auth.sign_in_succeeded');
         toast.success('Signed in successfully');
       }
-    } catch (error: any) {
+    } catch (error) {
       // Previously this was a toast and nothing else: a failed sign-in left no
       // record anywhere, which is the single thing most worth being able to
       // look up afterwards.
       logger.error(isSignUp ? 'auth.sign_up_failed' : 'auth.sign_in_failed', { error });
-      toast.error(error.message);
+      toast.error(error instanceof Error ? error.message : 'Sign-in failed');
     } finally {
       setLoading(false);
     }
@@ -153,9 +153,9 @@ const Login = () => {
         },
       });
       if (error) throw error;
-    } catch (error: any) {
+    } catch (error) {
       logger.error('auth.oauth_failed', { provider: 'google', error });
-      toast.error(error.message || 'Google sign-in failed');
+      toast.error(error instanceof Error ? error.message || 'Google sign-in failed' : 'Google sign-in failed');
     } finally {
       setGoogleLoading(false);
     }

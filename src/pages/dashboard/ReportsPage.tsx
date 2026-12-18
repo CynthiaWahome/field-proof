@@ -7,20 +7,25 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { FileText, FileSpreadsheet, Presentation, Loader2, Download } from 'lucide-react';
-import { fetchReportData } from '@/lib/report-data';
+import { fetchReportData, type ReportData } from '@/lib/report-data';
 import { generatePDF } from '@/lib/report-pdf';
 import { generateExcel } from '@/lib/report-excel';
 import { generatePPTX } from '@/lib/report-pptx';
 import { withResolvedPhotos } from '@/lib/photo-urls';
-import { fetchRegions, fetchAllocations } from '@/lib/report-filters';
+import { fetchRegions, fetchAllocations, type AllocationOption, type RegionOption } from '@/lib/report-filters';
+
+interface ProjectOption {
+  id: string;
+  name: string;
+}
 
 const ReportsPage = () => {
   const { user } = useAuth();
 
   // Filters
-  const [projects, setProjects] = useState<any[]>([]);
-  const [regions, setRegions] = useState<any[]>([]);
-  const [allocations, setAllocations] = useState<any[]>([]);
+  const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const [regions, setRegions] = useState<RegionOption[]>([]);
+  const [allocations, setAllocations] = useState<AllocationOption[]>([]);
   const [selectedProject, setSelectedProject] = useState('');
   const [selectedRegion, setSelectedRegion] = useState('');
   const [selectedAllocation, setSelectedAllocation] = useState('');
@@ -29,7 +34,7 @@ const ReportsPage = () => {
 
   // State
   const [generating, setGenerating] = useState<'pdf' | 'excel' | 'pptx' | null>(null);
-  const [previewData, setPreviewData] = useState<any>(null);
+  const [previewData, setPreviewData] = useState<ReportData | null>(null);
 
   // Load projects
   useEffect(() => {
@@ -73,8 +78,8 @@ const ReportsPage = () => {
     try {
       const data = await fetchReportData(selectedAllocation, weekStart, weekEnd);
       setPreviewData(data);
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setGenerating(null);
     }
@@ -145,8 +150,8 @@ const ReportsPage = () => {
 
       downloadBlob(blob!, filename!);
       toast.success(`${format.toUpperCase()} downloaded`);
-    } catch (err: any) {
-      toast.error(`Failed to generate: ${err.message}`);
+    } catch (err) {
+      toast.error(`Failed to generate: ${err instanceof Error ? err.message : 'Unknown error'}`);
     } finally {
       setGenerating(null);
     }
@@ -182,7 +187,7 @@ const ReportsPage = () => {
               <Label>FieldWorker *</Label>
               <select className={selectClass} value={selectedAllocation} onChange={(e) => setSelectedAllocation(e.target.value)} disabled={!selectedRegion}>
                 <option value="">Select field_worker…</option>
-                {allocations.map((a: any) => <option key={a.id} value={a.id}>{a.field_worker_name}</option>)}
+                {allocations.map((a) => <option key={a.id} value={a.id}>{a.field_worker_name}</option>)}
               </select>
             </div>
             <div className="space-y-2">
@@ -235,7 +240,7 @@ const ReportsPage = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y">
-                    {previewData.submissions.map((s: any) => (
+                    {previewData.submissions.map((s) => (
                       <tr key={s.id}>
                         <td className="px-3 py-2 font-mono text-xs">{s.entry_number}</td>
                         <td className="px-3 py-2 font-medium">{s.shop_name}</td>

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import type { Tables, TablesUpdate } from '@/integrations/supabase/types';
 import { useAuth } from '@/lib/auth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,24 +22,42 @@ interface Props {
   lockOnApprove?: boolean;
 }
 
+interface ReportAllocation {
+  id: string;
+  field_worker_id: string;
+  regions: { name: string } | null;
+}
+
+interface WeeklyReport {
+  id: string;
+  allocation_id: string | null;
+  week_start: string;
+  week_end: string | null;
+  total_sq_feet: number | null;
+  status: string | null;
+  allocations: ReportAllocation | null;
+}
+
+type SubmissionRow = Tables<'submissions'>;
+
 const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel, lockOnApprove }: Props) => {
   const { user } = useAuth();
-  const [reports, setReports] = useState<any[]>([]);
+  const [reports, setReports] = useState<WeeklyReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [submissions, setSubmissions] = useState<any[]>([]);
+  const [submissions, setSubmissions] = useState<SubmissionRow[]>([]);
   const [loadingSubs, setLoadingSubs] = useState(false);
 
   // Approve state
-  const [signingReport, setSigningReport] = useState<any>(null);
+  const [signingReport, setSigningReport] = useState<WeeklyReport | null>(null);
   const [saving, setSaving] = useState(false);
 
   // Reject state
-  const [rejectReport, setRejectReport] = useState<any>(null);
+  const [rejectReport, setRejectReport] = useState<WeeklyReport | null>(null);
   const [rejectComment, setRejectComment] = useState('');
   const [rejecting, setRejecting] = useState(false);
 
-  const fetchReports = async () => {
+  const fetchReports = useCallback(async () => {
     const { data } = await supabase
       .from('weekly_reports')
       .select('*, allocations(id, field_worker_id, regions(name))')
@@ -46,11 +65,11 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
       .order('week_start', { ascending: false });
     setReports(data || []);
     setLoading(false);
-  };
+  }, [pendingStatus]);
 
-  useEffect(() => { fetchReports(); }, []);
+  useEffect(() => { fetchReports(); }, [fetchReports]);
 
-  const toggleExpand = async (report: any) => {
+  const toggleExpand = async (report: WeeklyReport) => {
     if (expandedId === report.id) {
       setExpandedId(null);
       setSubmissions([]);
@@ -103,10 +122,10 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
       const { path: signatureUrl } = await uploadPhoto(blob, `signature_${roleLabel}.png`);
 
       // Update report
-      const updateData: any = {
-        status: approvedStatus,
-        [signatureField]: signatureUrl,
-      };
+      const updateData: TablesUpdate<'weekly_reports'> =
+        signatureField === 'supervisor_signed_url'
+          ? { status: approvedStatus, supervisor_signed_url: signatureUrl }
+          : { status: approvedStatus, manager_signed_url: signatureUrl };
 
       const { error } = await supabase
         .from('weekly_reports')
@@ -131,14 +150,14 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
         user_id: user.id,
         record_id: signingReport.id,
         table_name: 'weekly_reports',
-        new_data: { status: approvedStatus } as any,
+        new_data: { status: approvedStatus },
       });
 
       toast.success(`Report approved by ${roleLabel.toUpperCase()}`);
       setSigningReport(null);
       fetchReports();
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setSaving(false);
     }
@@ -165,15 +184,15 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
         user_id: user.id,
         record_id: rejectReport.id,
         table_name: 'weekly_reports',
-        new_data: { status: 'rejected', reason: rejectComment } as any,
+        new_data: { status: 'rejected', reason: rejectComment },
       });
 
       toast.success('Report rejected');
       setRejectReport(null);
       setRejectComment('');
       fetchReports();
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setRejecting(false);
     }

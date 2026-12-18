@@ -1,10 +1,20 @@
 import { db, OfflineSubmission } from './db';
+import type { TablesInsert } from '@/integrations/supabase/types';
 import { supabase } from '@/integrations/supabase/client';
 import { compressPhoto } from './image-compression';
 import { mapOfflineSubmissionToDB } from './mappers';
 import { SYNC_TIMEOUT_MS, SYNC_INTERVAL_MS, INITIAL_SYNC_DELAY_MS, COMPRESSION_SKIP_THRESHOLD } from './constants';
 import { logger } from '@/lib/logger';
 import { withTimeout as sharedWithTimeout } from '@/lib/with-timeout';
+
+function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'object' && err !== null && 'message' in err) {
+    const message = (err as { message?: unknown }).message;
+    if (typeof message === 'string') return message;
+  }
+  return String(err);
+}
 
 // Was defined here, privately. Moved to lib/with-timeout so every screen that
 // waits on the network can share one deadline primitive instead of this being
@@ -187,7 +197,7 @@ async function syncSubmission(item: OfflineSubmission, expectedUserId: string): 
       { before: before_photo_url, after: after_photo_url }
     );
 
-    const doInsert = async (payload: any) =>
+    const doInsert = async (payload: TablesInsert<'submissions'>) =>
       withTimeout(
         supabase
           .from('submissions')
@@ -201,14 +211,14 @@ async function syncSubmission(item: OfflineSubmission, expectedUserId: string): 
     let insertRes = await doInsert(insertData);
 
     // If the chosen outlet number already exists (e.g. multiple devices offline), retry letting backend assign it.
-    if (insertRes.error && (insertRes.error as any).code === '23505') {
+    if (insertRes.error?.code === '23505') {
       await assertStillOwner(expectedUserId);
       insertRes = await doInsert({ ...insertData, entry_number: 0 });
     }
 
     if (insertRes.error) throw insertRes.error;
 
-    const assignedEntryNumber = (insertRes.data as any)?.entry_number;
+    const assignedEntryNumber = insertRes.data?.entry_number;
     if (
       typeof assignedEntryNumber === 'number' &&
       assignedEntryNumber > 0 &&
@@ -220,7 +230,7 @@ async function syncSubmission(item: OfflineSubmission, expectedUserId: string): 
     await db.submissions.update(item.id!, { status: 'synced', error: undefined });
     notifyListeners();
     return false;
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof SyncOwnerChangedError) {
       // Not a failure of this row: it belongs to the previous worker and
       // must remain queued for them. Checkpoints already persisted while
@@ -241,7 +251,7 @@ async function syncSubmission(item: OfflineSubmission, expectedUserId: string): 
     // one. Dexie removes a property set to undefined (verified on dexie 4.3.0).
     const failure: Partial<OfflineSubmission> = {
       status: 'failed',
-      error: err?.message || 'Sync failed',
+      error: getErrorMessage(err) || 'Sync failed',
     };
     if (beforeCheckpointed) {
       failure.before_photo_url = undefined;
