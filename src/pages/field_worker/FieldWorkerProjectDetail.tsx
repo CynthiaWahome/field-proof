@@ -152,7 +152,7 @@ const FieldWorkerProjectDetail = () => {
         setProjectUnavailable(true);
       } else {
         setProjectUnavailable(false);
-        if (projSettled.value.data) setProject(projSettled.value.data as any);
+        if (projSettled.value.data) setProject(projSettled.value.data);
       }
 
       if (subsSettled.status === 'rejected') {
@@ -175,7 +175,7 @@ const FieldWorkerProjectDetail = () => {
         }));
 
       const remoteData = subsSettled.status === 'fulfilled' ? subsSettled.value.data : null;
-      const remoteRows = (remoteData || []).map((s: any) => ({ ...s, source: 'remote' as const }));
+      const remoteRows: Submission[] = (remoteData || []).map((s) => ({ ...s, source: 'remote' as const }));
 
       const ordered = [...localPending, ...remoteRows]
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());

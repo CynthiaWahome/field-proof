@@ -47,7 +47,7 @@ describe('Offline Sync Engine', () => {
   });
 
   it('correctly saves a submission to Dexie with location hierarchy', async () => {
-    const submission: any = {
+    const submission = {
       localId: 'test-123',
       field_worker_id: 'worker-1',
       shop_name: 'Test Shop',
@@ -70,7 +70,7 @@ describe('Offline Sync Engine', () => {
     const id = await db.submissions.add(submission);
     expect(id).toBeDefined();
     
-    const saved = await db.submissions.get(id as any);
+    const saved = await db.submissions.get(id);
     expect(saved?.county).toBe('Nairobi');
     expect(saved?.site_name).toBe('Secondary School');
   });

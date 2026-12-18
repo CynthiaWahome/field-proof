@@ -100,7 +100,7 @@ const FraudAlertsPanel = () => {
           resolved_at: new Date().toISOString(),
           resolution: `${resolveAction}: ${resolveReason}`,
           resolved_by: user.id,
-        } as any)
+        })
         .eq('id', resolveDialog.id);
 
       if (error) throw error;
@@ -117,8 +117,8 @@ const FraudAlertsPanel = () => {
       setResolveDialog(null);
       setResolveReason('');
       fetchFlags();
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setResolving(false);
     }

@@ -36,7 +36,7 @@ describe('FieldWorkerProjects', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    (useFieldWorkerProjects as any).mockReturnValue({
+    vi.mocked(useFieldWorkerProjects).mockReturnValue({
       projects: [],
       loading: false,
       saving: false,
@@ -62,7 +62,7 @@ describe('FieldWorkerProjects', () => {
   });
 
   it('renders projects when available', async () => {
-    (useFieldWorkerProjects as any).mockReturnValue({
+    vi.mocked(useFieldWorkerProjects).mockReturnValue({
       projects: [
         { id: 'p1', name: 'Project X', county: 'Nairobi', is_active: true, created_at: new Date().toISOString() }
       ],
@@ -84,7 +84,7 @@ describe('FieldWorkerProjects', () => {
 
   it('handles project toggle', async () => {
      const project = { id: 'p1', name: 'Project X', county: 'Nairobi', is_active: true, created_at: new Date().toISOString() };
-    (useFieldWorkerProjects as any).mockReturnValue({
+    vi.mocked(useFieldWorkerProjects).mockReturnValue({
       projects: [project],
       loading: false,
       formErrors: {},

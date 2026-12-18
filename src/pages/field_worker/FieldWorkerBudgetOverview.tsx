@@ -37,7 +37,7 @@ const FieldWorkerBudgetOverview = () => {
       return;
     }
 
-    const projectIds = projs.map((p: any) => p.id);
+    const projectIds = projs.map((p) => p.id);
 
     // Fetch sq ft totals
     const { data: subs } = await supabase
@@ -46,7 +46,7 @@ const FieldWorkerBudgetOverview = () => {
       .in('field_worker_project_id', projectIds);
 
     const sqFtMap: Record<string, number> = {};
-    (subs || []).forEach((s: any) => {
+    (subs || []).forEach((s) => {
       sqFtMap[s.field_worker_project_id] = (sqFtMap[s.field_worker_project_id] || 0) + Number(s.sq_feet || 0);
     });
 
@@ -58,7 +58,7 @@ const FieldWorkerBudgetOverview = () => {
 
     const incomeMap: Record<string, number> = {};
     const expenseMap: Record<string, number> = {};
-    (entries || []).forEach((e: any) => {
+    (entries || []).forEach((e) => {
       if (e.entry_type === 'income') {
         incomeMap[e.field_worker_project_id] = (incomeMap[e.field_worker_project_id] || 0) + Number(e.amount);
       } else {
@@ -67,7 +67,7 @@ const FieldWorkerBudgetOverview = () => {
     });
 
     setProjects(
-      projs.map((p: any) => ({
+      projs.map((p) => ({
         id: p.id,
         name: p.name,
         is_active: p.is_active,

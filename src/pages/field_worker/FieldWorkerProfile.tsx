@@ -95,8 +95,8 @@ const FieldWorkerProfile = () => {
       await queryClient.invalidateQueries({ queryKey: profileKey(user.id) });
 
       toast.success('Photo updated!');
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to upload photo');
+    } catch (err) {
+      toast.error((err as { message?: string })?.message ?? 'Failed to upload photo');
     } finally {
       setUploading(false);
     }
@@ -130,8 +130,8 @@ const FieldWorkerProfile = () => {
       await queryClient.invalidateQueries({ queryKey: profileKey(user.id) });
 
       toast.success('Profile saved!');
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to save');
+    } catch (err) {
+      toast.error((err as { message?: string })?.message ?? 'Failed to save');
     } finally {
       setSaving(false);
     }

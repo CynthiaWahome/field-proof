@@ -58,7 +58,10 @@ export async function fetchReportData(
   const submissions = await withResolvedPhotos((subs || []) as ReportSubmission[]);
   const totalSqFt = submissions.reduce((sum, s) => sum + Number(s.sq_feet || 0), 0);
 
-  const region = alloc?.regions as any;
+  const region = alloc?.regions as unknown as {
+  name?: string | null;
+  projects?: { name?: string | null } | null;
+};
 
   return {
     projectName: region?.projects?.name || 'Unknown Project',

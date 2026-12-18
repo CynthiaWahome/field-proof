@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import RoleRouter from "@/pages/RoleRouter";
 
 // ---------------------------------------------------------------------------
@@ -9,7 +10,7 @@ import RoleRouter from "@/pages/RoleRouter";
 // ---------------------------------------------------------------------------
 const mockNavigate = vi.fn();
 vi.mock("react-router-dom", async (importOriginal) => {
-  const actual: any = await importOriginal();
+  const actual = await importOriginal();
   return {
     ...actual,
     useNavigate: () => mockNavigate,
@@ -25,10 +26,10 @@ const {
   getAuthCallback,
   mockUnsubscribe,
 } = vi.hoisted(() => {
-  let _cb: ((event: string, session: any) => void) | null = null;
+  let _cb: ((event: AuthChangeEvent, session: Session | null) => void) | null = null;
   const mockUnsubscribe = vi.fn();
   const mockSetSession = vi.fn().mockResolvedValue({ data: {}, error: null });
-  const mockOnAuthStateChange = vi.fn((cb: any) => {
+  const mockOnAuthStateChange = vi.fn((cb: (event: AuthChangeEvent, session: Session | null) => void) => {
     _cb = cb;
     return { data: { subscription: { unsubscribe: mockUnsubscribe } } };
   });

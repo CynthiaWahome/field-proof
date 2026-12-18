@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { render, screen } from '@testing-library/react';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import type { AppRole } from '@/lib/auth';
 
 const mockUseAuth = vi.fn();
 
@@ -10,14 +11,14 @@ vi.mock('@/lib/auth', () => ({
 }));
 
 describe('ProtectedRoute', () => {
-  const renderProtected = (allowedRoles?: Array<'field_worker' | 'admin' | 'supervisor' | 'manager' | 'auditor'>) =>
+  const renderProtected = (allowedRoles?: AppRole[]) =>
     render(
       <MemoryRouter initialEntries={['/secure']}>
         <Routes>
           <Route
             path="/secure"
             element={
-              <ProtectedRoute allowedRoles={allowedRoles as any}>
+              <ProtectedRoute allowedRoles={allowedRoles}>
                 <div>Secure Content</div>
               </ProtectedRoute>
             }

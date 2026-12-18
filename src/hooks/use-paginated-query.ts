@@ -1,10 +1,19 @@
 import { useState, useCallback, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import type { Database } from '@/integrations/supabase/types';
+
+type TableName = keyof Database['public']['Tables'];
+
+type SupabaseQuery = {
+  eq: (key: string, value: unknown) => SupabaseQuery;
+  order: (column: string, options?: { ascending?: boolean }) => SupabaseQuery;
+  range: (from: number, to: number) => SupabaseQuery;
+} & PromiseLike<{ data: unknown; count: number | null; error: unknown }>;
 
 interface PaginatedQueryOptions {
   table: string;
   pageSize?: number;
-  filters?: Record<string, any>;
+  filters?: Record<string, unknown>;
   orderBy?: { column: string; ascending?: boolean };
   enabled?: boolean;
 }
@@ -13,7 +22,7 @@ interface PaginatedQueryOptions {
  * Generic hook for paginated Supabase queries.
  * Handles page state, count, and reload.
  */
-export function usePaginatedQuery<T = any>({
+export function usePaginatedQuery<T = unknown>({
   table,
   pageSize = 10,
   filters = {},
@@ -33,8 +42,8 @@ export function usePaginatedQuery<T = any>({
 
       const from = p * pageSize;
       let query = supabase
-        .from(table as any)
-        .select('*', { count: 'exact' }) as any;
+        .from(table as TableName)
+        .select('*', { count: 'exact' }) as unknown as SupabaseQuery;
 
       Object.entries(filters).forEach(([key, value]) => {
         query = query.eq(key, value);
@@ -78,15 +87,16 @@ export function usePaginatedQuery<T = any>({
 export async function fetchSum(
   table: string,
   column: string,
-  filters: Record<string, any> = {}
+  filters: Record<string, unknown> = {}
 ): Promise<number> {
-  let query = supabase.from(table as any).select(column) as any;
+  let query = supabase.from(table as TableName).select(column) as unknown as SupabaseQuery;
   Object.entries(filters).forEach(([key, value]) => {
     query = query.eq(key, value);
   });
   const { data } = await query;
-  return (data || []).reduce(
-    (sum: number, row: any) => sum + (Number(row[column]) || 0),
+  const rows = (data || []) as unknown as Record<string, unknown>[];
+  return rows.reduce(
+    (sum: number, row) => sum + (Number(row[column]) || 0),
     0
   );
 }

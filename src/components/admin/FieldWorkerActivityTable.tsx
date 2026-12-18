@@ -14,6 +14,11 @@ interface FieldWorkerRow {
   status: 'active' | 'idle';
 }
 
+interface RegionAllocation {
+  field_worker_id: string;
+  regions: { name: string } | { name: string }[] | null;
+}
+
 const FieldWorkerActivityTable = () => {
   const [field_workers, setFieldWorkers] = useState<FieldWorkerRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,7 +64,11 @@ const FieldWorkerActivityTable = () => {
 
       const profileMap = new Map(profiles?.map((p) => [p.user_id, p.full_name]) || []);
       const regionMap = new Map(
-        allocations?.map((a) => [a.field_worker_id, (a.regions as any)?.name || '—']) || []
+        allocations?.map((a) => {
+          const regions = a.regions as unknown as { name: string } | { name: string }[] | null;
+          const region = Array.isArray(regions) ? regions[0]?.name : regions?.name;
+          return [a.field_worker_id, region || '—'];
+        }) || []
       );
 
       const rows: FieldWorkerRow[] = field_workerIds.map((id) => {

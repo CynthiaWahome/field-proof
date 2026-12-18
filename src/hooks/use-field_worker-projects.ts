@@ -6,6 +6,22 @@ import { useAuth } from '@/lib/auth';
 import { toast } from 'sonner';
 import { projectSchema, getFieldErrors } from '@/lib/validation';
 
+type RpcFn = (
+  fn: string,
+  args: Record<string, unknown>
+) => Promise<{ error: unknown }>;
+
+const deleteProjectRpc = (fn: string, args: Record<string, unknown>) =>
+  (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ error: unknown }>)(fn, args);
+
+function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'object' && err !== null && 'message' in err) {
+    const message = (err as { message?: unknown }).message;
+    if (typeof message === 'string') return message;
+  }
+  return String(err);
+}
 
 export interface FieldWorkerProject {
   id: string;
@@ -129,14 +145,14 @@ export function useFieldWorkerProjects() {
       };
 
       if (editingId) {
-        const { error } = await supabase.from('field_worker_projects').update(payload as any).eq('id', editingId);
+        const { error } = await supabase.from('field_worker_projects').update(payload).eq('id', editingId);
         if (error) throw error;
         toast.success('Project updated!');
       } else {
         // Atomic insert + activate
         const { data: newProj, error: insertError } = await supabase
           .from('field_worker_projects')
-          .insert({ ...payload, field_worker_id: user.id, is_active: false } as any)
+          .insert({ ...payload, field_worker_id: user.id, is_active: false })
           .select('id')
           .single();
         
@@ -157,8 +173,8 @@ export function useFieldWorkerProjects() {
 
       loadProjects();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to save project');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err) || 'Failed to save project');
       return false;
     } finally {
       setSaving(false);
@@ -168,7 +184,7 @@ export function useFieldWorkerProjects() {
   const deleteProject = async (projectId: string): Promise<boolean> => {
     setDeleting(true);
     try {
-      const { error } = await supabase.rpc('delete_project_with_submissions' as any, { _project_id: projectId } as any);
+      const { error } = await deleteProjectRpc('delete_project_with_submissions', { _project_id: projectId });
       if (error) throw error;
 
       // The deleted project may have been the active one, which would leave
@@ -180,8 +196,8 @@ export function useFieldWorkerProjects() {
       toast.success('Project and linked submissions deleted');
       loadProjects();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to delete project');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err) || 'Failed to delete project');
       return false;
     } finally {
       setDeleting(false);
@@ -216,7 +232,7 @@ export function useFieldWorkerProjects() {
         // Simply pause this project
         const { error } = await supabase
           .from('field_worker_projects')
-          .update({ is_active: false } as any)
+          .update({ is_active: false })
           .eq('id', project.id);
         if (error) throw error;
         toast.success(`"${project.name}" paused.`);
@@ -230,8 +246,8 @@ export function useFieldWorkerProjects() {
       await queryClient.invalidateQueries({ queryKey: activeProjectKey(user.id) });
 
       await loadProjects();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to update project');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err) || 'Failed to update project');
       await loadProjects(); // Reload to reset UI to actual DB state
     } finally {
       setToggling(false);

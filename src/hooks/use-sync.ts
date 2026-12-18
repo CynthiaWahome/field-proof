@@ -11,9 +11,9 @@ export const useSync = () => {
     try {
       await syncAllPending({ includeFailed: true });
       toast.success("Synchronization complete");
-    } catch (error: any) {
+    } catch (error: unknown) {
       logger.error('sync.run_failed', { error });
-      toast.error("Sync failed: " + error.message);
+      toast.error("Sync failed: " + (error instanceof Error ? error.message : String(error)));
     } finally {
       setIsSyncing(false);
     }

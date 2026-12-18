@@ -3,9 +3,10 @@
  */
 import { describe, it, expect } from 'vitest';
 import { mapOfflineSubmissionToDB } from '@/lib/mappers';
+import type { OfflineSubmission } from '@/lib/db';
 
 describe('mapOfflineSubmissionToDB', () => {
-  const baseItem: any = {
+  const baseItem: OfflineSubmission = {
     field_worker_id: 'worker-1',
     shop_name: 'Test Shop',
     shop_phone: '0712345678',
@@ -127,9 +128,9 @@ describe('mapOfflineSubmissionToDB', () => {
   // 'emits no column that submissions does not have' above.
 
   it('handles null/undefined gracefully', () => {
-    const minimalItem: any = {
+    const minimalItem = {
       field_worker_id: 'worker-1',
-    };
+    } as OfflineSubmission;
     const result = mapOfflineSubmissionToDB(minimalItem, {});
     expect(result.field_worker_id).toBe('worker-1');
     expect(result.shop_name).toBeNull();

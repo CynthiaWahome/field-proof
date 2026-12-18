@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import Login from "@/pages/Login";
 import { withQueryClient } from './test-providers';
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
 // ---------------------------------------------------------------------------
 // Supabase mock — hoisted so the factory can reference the control handles
@@ -16,19 +17,19 @@ const {
   mockFromSelect,
   mockSignUp,
 } = vi.hoisted(() => {
-  let _authCb: ((event: string, session: any) => void) | null = null;
+  let _authCb: ((event: AuthChangeEvent, session: Session | null) => void) | null = null;
 
   const mockGetSession = vi.fn().mockResolvedValue({
     data: { session: null },
     error: null,
   });
 
-  const mockOnAuthStateChange = vi.fn((cb: any) => {
+  const mockOnAuthStateChange = vi.fn((cb: (event: AuthChangeEvent, session: Session | null) => void) => {
     _authCb = cb;
     return { data: { subscription: { unsubscribe: vi.fn() } } };
   });
 
-  const fireAuthEvent = (event: string, session: any) => {
+  const fireAuthEvent = (event: AuthChangeEvent, session: Session | null) => {
     if (_authCb) _authCb(event, session);
   };
 
@@ -72,7 +73,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 // ---------------------------------------------------------------------------
 
 /** A session where the email is confirmed */
-const confirmedSession = (overrides: Record<string, any> = {}) => ({
+const confirmedSession = (overrides: Partial<{ id: string; email: string; email_confirmed_at: string | null }> = {}) => ({
   user: {
     id: "user-abc",
     email: "worker@test.com",
@@ -82,7 +83,7 @@ const confirmedSession = (overrides: Record<string, any> = {}) => ({
 });
 
 /** A session where the email has NOT been confirmed yet */
-const unconfirmedSession = (overrides: Record<string, any> = {}) => ({
+const unconfirmedSession = (overrides: Partial<{ id: string; email: string; email_confirmed_at: string | null }> = {}) => ({
   user: {
     id: "user-abc",
     email: "worker@test.com",
@@ -403,7 +404,7 @@ describe("AuthProvider — roleLoading flag", () => {
     });
 
     // Delay the role query so we can observe the in-flight state
-    let resolveRole!: (v: any) => void;
+    let resolveRole!: (v: { data: { role: string }[]; error: null }) => void;
     const rolePromise = new Promise((res) => {
       resolveRole = res;
     });

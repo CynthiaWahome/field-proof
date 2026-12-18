@@ -85,7 +85,7 @@ export const budgetEntrySchema = z.object({
 });
 
 // ---- Helper to collect first error per field ----
-export function getFieldErrors(result: z.SafeParseReturnType<any, any>): Record<string, string> {
+export function getFieldErrors(result: z.SafeParseReturnType<unknown, unknown>): Record<string, string> {
   if (result.success) return {};
   const errors: Record<string, string> = {};
   for (const issue of result.error.issues) {
