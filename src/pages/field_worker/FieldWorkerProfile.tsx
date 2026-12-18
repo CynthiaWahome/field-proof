@@ -96,7 +96,7 @@ const FieldWorkerProfile = () => {
 
       toast.success('Photo updated!');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to upload photo');
+      toast.error((err as { message?: string })?.message ?? 'Failed to upload photo');
     } finally {
       setUploading(false);
     }
@@ -131,7 +131,7 @@ const FieldWorkerProfile = () => {
 
       toast.success('Profile saved!');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save');
+      toast.error((err as { message?: string })?.message ?? 'Failed to save');
     } finally {
       setSaving(false);
     }

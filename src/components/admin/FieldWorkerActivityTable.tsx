@@ -64,8 +64,9 @@ const FieldWorkerActivityTable = () => {
 
       const profileMap = new Map(profiles?.map((p) => [p.user_id, p.full_name]) || []);
       const regionMap = new Map(
-        allocations?.map((a: RegionAllocation) => {
-          const region = Array.isArray(a.regions) ? a.regions[0]?.name : a.regions?.name;
+        allocations?.map((a) => {
+          const regions = a.regions as unknown as { name: string } | { name: string }[] | null;
+          const region = Array.isArray(regions) ? regions[0]?.name : regions?.name;
           return [a.field_worker_id, region || '—'];
         }) || []
       );

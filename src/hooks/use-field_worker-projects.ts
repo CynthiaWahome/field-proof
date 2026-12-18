@@ -11,7 +11,8 @@ type RpcFn = (
   args: Record<string, unknown>
 ) => Promise<{ error: unknown }>;
 
-const deleteProjectRpc = supabase.rpc as unknown as RpcFn;
+const deleteProjectRpc = (fn: string, args: Record<string, unknown>) =>
+  supabase.rpc(fn, args) as unknown as Promise<{ error: unknown }>;
 
 function getErrorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;

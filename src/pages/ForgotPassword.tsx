@@ -36,7 +36,7 @@ const ForgotPassword = () => {
       setMaskedEmail(data[0].masked_email);
       setStep('found');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong');
+      toast.error((error as { message?: string })?.message ?? 'Something went wrong');
     } finally {
       setLoading(false);
     }
@@ -76,7 +76,7 @@ const ForgotPassword = () => {
       setResetSent(true);
       toast.success('Password reset email sent!');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to send reset email');
+      toast.error((error as { message?: string })?.message ?? 'Failed to send reset email');
     } finally {
       setLoading(false);
     }

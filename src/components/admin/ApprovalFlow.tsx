@@ -63,7 +63,23 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
       .select('*, allocations(id, field_worker_id, regions(name))')
       .eq('status', pendingStatus)
       .order('week_start', { ascending: false });
-    setReports(data || []);
+    setReports(
+      (data || []).map((r) => ({
+        id: r.id,
+        allocation_id: r.allocation_id,
+        week_start: r.week_start,
+        week_end: r.week_end,
+        total_sq_feet: r.total_sq_feet,
+        status: r.status,
+        allocations: r.allocations
+          ? {
+              id: r.allocations.id,
+              field_worker_id: r.allocations.field_worker_id,
+              regions: (r.allocations.regions as unknown as { name: string } | null),
+            }
+          : null,
+      }))
+    );
     setLoading(false);
   }, [pendingStatus]);
 
@@ -157,7 +173,7 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
       setSigningReport(null);
       fetchReports();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Unknown error');
+      toast.error((err as { message?: string })?.message ?? 'Unknown error');
     } finally {
       setSaving(false);
     }
@@ -192,7 +208,7 @@ const ApprovalFlow = ({ pendingStatus, approvedStatus, signatureField, roleLabel
       setRejectComment('');
       fetchReports();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Unknown error');
+      toast.error((err as { message?: string })?.message ?? 'Unknown error');
     } finally {
       setRejecting(false);
     }
