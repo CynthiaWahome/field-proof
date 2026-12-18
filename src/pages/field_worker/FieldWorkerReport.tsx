@@ -334,7 +334,7 @@ const FieldWorkerReport = () => {
         toast.error('Could not load report entries.');
       })
       .finally(() => setLoading(false));
-  }, [user, refreshKey, rangeStartIso, rangeEndIso, activeProjectId, projectLoaded]);
+  }, [user, refreshKey, rangeStartIso, rangeEndIso, rangeStartMs, rangeEndMs, activeProjectId, projectLoaded]);
 
   const totalSqFt = Math.round(submissions.reduce((sum, s) => sum + Number(s.sq_feet || 0), 0));
   const isOnline = useOnlineStatus();
